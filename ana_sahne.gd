@@ -4,8 +4,8 @@ extends Node3D
 const KameraKontrol = preload("res://kamera_kontrol.gd")
 
 # Ses seviyeleri (dB cinsinden)
-const yagmur_ses: float = -10.0
-const muzik_ses: float = -22.0
+const yagmur_ses: float = -6.0
+const muzik_ses: float = -27.0
 
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
