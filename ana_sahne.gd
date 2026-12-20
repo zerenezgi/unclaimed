@@ -13,7 +13,9 @@ const METINLER: Dictionary = {
 	"ziyaretci_adi": "Trençkotlu Adam",
 	"ziyaretci_ilk_soz": "Dün gece 3. peronda düşürdüm... Saatin arkası düz olmalı.",
 	"ziyaretci_ikinci_soz": "Arkasında hiçbir şey yok, sadece düz bir kapak. Yemin ederim benim.",
-	"tus_ipucu": "[Q] Sorgula  [E] Eşyayı Ver  [R] Reddet",
+	"buton_sorgula": "Sorgula",
+	"buton_esyayi_ver": "Eşyayı Ver",
+	"buton_reddet": "Reddet",
 	"sonuc_baslik": "Sonuç",
 	"yanlis_teslim": "Yanlış kişiye verdin. Tazminat: 500.",
 	"dogru_red": "Doğru karar. Dolandırıcı gitti.",
@@ -77,7 +79,7 @@ var kamera_dugumu: Camera3D
 var diyalog_paneli: PanelContainer
 var konusan_adi: Label
 var diyalog_metni: Label
-var tus_ipucu: Label
+var diyalog_buton_kutusu: HBoxContainer
 var gorevli_notu_paneli: PanelContainer
 var ust_not_yazisi: Label
 var borc_paneli: PanelContainer
@@ -630,10 +632,10 @@ func arayuz_kur() -> Dictionary:
 	diyalog_paneli.anchor_right = 0.5
 	diyalog_paneli.anchor_bottom = 1.0
 	diyalog_paneli.offset_left = -360.0
-	diyalog_paneli.offset_top = -155.0
+	diyalog_paneli.offset_top = -170.0
 	diyalog_paneli.offset_right = 360.0
-	diyalog_paneli.offset_bottom = -20.0
-	diyalog_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diyalog_paneli.offset_bottom = -18.0
+	diyalog_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
 	diyalog_paneli.visible = false
 	diyalog_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(20.0, 14.0))
 	katman.add_child(diyalog_paneli)
@@ -642,7 +644,7 @@ func arayuz_kur() -> Dictionary:
 	var diyalog_kutu := VBoxContainer.new()
 	diyalog_kutu.name = "DiyalogKutu"
 	diyalog_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	diyalog_kutu.add_theme_constant_override("separation", 8)
+	diyalog_kutu.add_theme_constant_override("separation", 10)
 	diyalog_paneli.add_child(diyalog_kutu)
 
 	# Konusan kisi adi
@@ -664,14 +666,54 @@ func arayuz_kur() -> Dictionary:
 	diyalog_metni.add_theme_font_size_override("font_size", 17)
 	diyalog_kutu.add_child(diyalog_metni)
 
-	# Panelin altindaki tus ipucu yazisi
-	tus_ipucu = Label.new()
-	tus_ipucu.name = "TusIpucu"
-	tus_ipucu.text = METINLER["tus_ipucu"]
-	tus_ipucu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tus_ipucu.add_theme_color_override("font_color", Color(0.75, 0.78, 0.84, 0.95))
-	tus_ipucu.add_theme_font_size_override("font_size", 14)
-	diyalog_kutu.add_child(tus_ipucu)
+	# Uc tiklanabilir karar butonunu yan yana dizen kapsayici
+	diyalog_buton_kutusu = HBoxContainer.new()
+	diyalog_buton_kutusu.name = "DiyalogButonKutusu"
+	diyalog_buton_kutusu.alignment = BoxContainer.ALIGNMENT_CENTER
+	diyalog_buton_kutusu.add_theme_constant_override("separation", 12)
+	diyalog_kutu.add_child(diyalog_buton_kutusu)
+
+	# "Sorgula" butonu
+	var sorgula_butonu := Button.new()
+	sorgula_butonu.name = "SorgulaButonu"
+	sorgula_butonu.text = METINLER["buton_sorgula"]
+	sorgula_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	sorgula_butonu.focus_mode = Control.FOCUS_NONE
+	sorgula_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.20, 0.22, 0.28, 0.92)))
+	sorgula_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.30, 0.34, 0.42, 0.98)))
+	sorgula_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.14, 0.16, 0.20, 1.0)))
+	sorgula_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	sorgula_butonu.add_theme_font_size_override("font_size", 15)
+	sorgula_butonu.pressed.connect(ziyaretciyi_sorgula)
+	diyalog_buton_kutusu.add_child(sorgula_butonu)
+
+	# "Esyayi Ver" butonu
+	var ver_butonu := Button.new()
+	ver_butonu.name = "VerButonu"
+	ver_butonu.text = METINLER["buton_esyayi_ver"]
+	ver_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	ver_butonu.focus_mode = Control.FOCUS_NONE
+	ver_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.26, 0.20, 0.16, 0.92)))
+	ver_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.38, 0.28, 0.22, 0.98)))
+	ver_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.18, 0.14, 0.11, 1.0)))
+	ver_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	ver_butonu.add_theme_font_size_override("font_size", 15)
+	ver_butonu.pressed.connect(esyayi_ver)
+	diyalog_buton_kutusu.add_child(ver_butonu)
+
+	# "Reddet" butonu
+	var reddet_butonu := Button.new()
+	reddet_butonu.name = "ReddetButonu"
+	reddet_butonu.text = METINLER["buton_reddet"]
+	reddet_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	reddet_butonu.focus_mode = Control.FOCUS_NONE
+	reddet_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.28, 0.16, 0.18, 0.92)))
+	reddet_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.40, 0.22, 0.25, 0.98)))
+	reddet_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.18, 0.10, 0.12, 1.0)))
+	reddet_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	reddet_butonu.add_theme_font_size_override("font_size", 15)
+	reddet_butonu.pressed.connect(ziyaretciyi_reddet)
+	diyalog_buton_kutusu.add_child(reddet_butonu)
 
 	# Ekranin ortasinda acilan telefon karar paneli
 	telefon_karar_paneli = PanelContainer.new()
@@ -1019,6 +1061,7 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera.crosshair = arayuz["crosshair"]
 	kamera.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
 	kamera.kapat_butonu = arayuz["kapat_butonu"]
+	kamera.diyalog_paneli = diyalog_paneli
 	# Inceleme modu, telefon ve salter sinyallerini bagla, kamera referansini sakla
 	kamera.inceleme_basladi.connect(inceleme_baslayinca)
 	kamera.inceleme_bitti.connect(inceleme_bitince)
@@ -1078,9 +1121,12 @@ func inceleme_bitince() -> void:
 	# Inceleme kapanirken UV aciksa kapat ve isigi normale dondur
 	if uv_acik:
 		uv_ayarla(false)
-	# Ziyaretci hala buradaysa diyalog panelini geri goster
-	if ziyaretci_aktif and diyalog_paneli != null:
-		diyalog_paneli.visible = true
+	# Ziyaretci hala buradaysa diyalog panelini geri goster ve pencere moduna gec
+	if ziyaretci_aktif:
+		if diyalog_paneli != null:
+			diyalog_paneli.visible = true
+		if kamera_dugumu != null and not kamera_dugumu.pencere_modu:
+			kamera_dugumu.pencere_moduna_gec()
 	# Ilk incelemeden cikildiginda 2 saniye sonra ziyaretciyi getir
 	if not ilk_inceleme_yapildi:
 		ilk_inceleme_yapildi = true
@@ -1269,20 +1315,56 @@ func ziyaretciyi_gecikmeli_getir() -> void:
 	ziyaretci_dugumu.visible = true
 	konusan_adi.text = METINLER["ziyaretci_adi"]
 	diyalog_metni.text = METINLER["ziyaretci_ilk_soz"]
-	tus_ipucu.visible = true
-	# Inceleme modundaysa paneli gizli tut, cikinca gosterilecek
-	diyalog_paneli.visible = kamera_dugumu == null or not kamera_dugumu.inceleme_modu
+	diyalog_buton_kutusu.visible = true
+	# Inceleme modundaysa paneli gizli tut, cikinca pencere moduna gecilecek
+	if kamera_dugumu != null and kamera_dugumu.inceleme_modu:
+		diyalog_paneli.visible = false
+	else:
+		diyalog_paneli.visible = true
+		if kamera_dugumu != null:
+			kamera_dugumu.pencere_moduna_gec()
+
+
+func ziyaretciyi_sorgula() -> void:
+	# Sorgula butonu: ziyaretcinin ikinci sozunu goster
+	if not ziyaretci_aktif or karar_verildi:
+		return
+	diyalog_metni.text = METINLER["ziyaretci_ikinci_soz"]
+
+
+func esyayi_ver() -> void:
+	# Esyayi Ver butonu: yanlis teslim, tazminat ve borc 500 artar
+	if not ziyaretci_aktif or karar_verildi:
+		return
+	karar_verildi = true
+	tazminat_toplami += 500
+	borc_degistir(500)
+	sonuc_goster(METINLER["yanlis_teslim"])
+
+
+func ziyaretciyi_reddet() -> void:
+	# Reddet butonu: dogru karar, borc degismez
+	if not ziyaretci_aktif or karar_verildi:
+		return
+	karar_verildi = true
+	sonuc_goster(METINLER["dogru_red"])
 
 
 func sonuc_goster(mesaj: String) -> void:
-	# Karar mesajini goster, 2 saniye sonra ziyaretciyi ve paneli gizle
+	# Karar mesajini gosterirken sahne tiklamalarini ve vurguyu kapat
+	if kamera_dugumu != null:
+		kamera_dugumu.pencere_etkilesimi_acik = false
+		kamera_dugumu.vurguyu_temizle()
 	konusan_adi.text = METINLER["sonuc_baslik"]
 	diyalog_metni.text = mesaj
-	tus_ipucu.visible = false
+	diyalog_buton_kutusu.visible = false
+	# 2 saniye sonra ziyaretciyi ve paneli gizle, kamerayi serbest bakinmaya dondur
 	await get_tree().create_timer(2.0).timeout
 	ziyaretci_aktif = false
 	ziyaretci_dugumu.visible = false
 	diyalog_paneli.visible = false
+	if kamera_dugumu != null:
+		await kamera_dugumu.pencere_modundan_cik()
 	# Ziyaretci gittikten 2 saniye sonra brosu masaya getir
 	bros_gecikmeli_getir()
 
@@ -1297,24 +1379,3 @@ func _input(olay: InputEvent) -> void:
 		if kamera_dugumu != null and kamera_dugumu.inceleme_modu and kamera_dugumu.incelenen_nesne == bros_dugumu:
 			uv_ayarla(not uv_acik)
 		return
-
-	# Q, E, R tuslari sadece ziyaretci varken, karar verilmemisken ve inceleme disinda calisir
-	if not ziyaretci_aktif or karar_verildi:
-		return
-	if kamera_dugumu != null and kamera_dugumu.inceleme_modu:
-		return
-
-	if olay is InputEventKey and olay.pressed and not olay.echo:
-		if olay.keycode == KEY_Q:
-			# Sorgula: ziyaretcinin ikinci sozunu goster
-			diyalog_metni.text = METINLER["ziyaretci_ikinci_soz"]
-		elif olay.keycode == KEY_E:
-			# Esyayi ver: yanlis teslim, tazminat ve borc 500 artar
-			karar_verildi = true
-			tazminat_toplami += 500
-			borc_degistir(500)
-			sonuc_goster(METINLER["yanlis_teslim"])
-		elif olay.keycode == KEY_R:
-			# Reddet: dogru karar, borc degismez
-			karar_verildi = true
-			sonuc_goster(METINLER["dogru_red"])

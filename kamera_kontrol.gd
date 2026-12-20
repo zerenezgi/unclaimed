@@ -18,6 +18,18 @@ var imlec_yakali: bool = true
 # Telefon karar paneli acikken tum kamera ve etkilesimleri kilitler
 var kilitli: bool = false
 
+# Pencere modu durum degiskenleri
+var pencere_modu: bool = false
+var pencere_etkilesimi_acik: bool = false
+var kamera_geciste: bool = false
+var eski_kamera_konumu: Vector3
+var eski_yatay_aci: float = 0.0
+var eski_dikey_aci: float = 0.0
+var diyalog_paneli: Control
+# Fare uzerine gelince vurgulanan nesne ve eski emisyon degerleri
+var vurgulu_nesne: Node3D
+var eski_emisyonlar: Array[Dictionary] = []
+
 # Inceleme modu durum degiskenleri
 var inceleme_modu: bool = false
 var surukleniyor: bool = false
@@ -95,7 +107,107 @@ func kilitle(durum: bool) -> void:
 		imlec_ayarla(true)
 
 
+func pencere_moduna_gec() -> void:
+	# Eski serbest bakinma konumunu ve acilarini sakla
+	eski_kamera_konumu = position
+	eski_yatay_aci = wrapf(yatay_aci, -PI, PI)
+	eski_dikey_aci = dikey_aci
+	# En kisa aciyla donmek icin mevcut yatay aciyi normalize et
+	rotation.y = eski_yatay_aci
+
+	# Pencere modunu ac, crosshair'i gizle ve imleci gorunur yap
+	pencere_modu = true
+	pencere_etkilesimi_acik = true
+	kamera_geciste = true
+	if crosshair != null:
+		crosshair.visible = false
+	imlec_ayarla(false)
+
+	# 0.8 saniyede pencereye dogru hafif one ve asagi egik sekilde gec
+	var gecis := create_tween()
+	gecis.set_parallel(true)
+	gecis.set_trans(Tween.TRANS_SINE)
+	gecis.set_ease(Tween.EASE_IN_OUT)
+	gecis.tween_property(self, "position", Vector3(0.0, 1.38, -0.05), 0.8)
+	gecis.tween_property(self, "rotation", Vector3(deg_to_rad(-14.0), 0.0, 0.0), 0.8)
+	await gecis.finished
+	kamera_geciste = false
+
+
+func pencere_modundan_cik() -> void:
+	# Vurguyu temizle ve geri donus gecisini baslat
+	vurguyu_temizle()
+	pencere_etkilesimi_acik = false
+	kamera_geciste = true
+
+	# 0.8 saniyede eski serbest bakinma konumuna ve acisina don
+	var gecis := create_tween()
+	gecis.set_parallel(true)
+	gecis.set_trans(Tween.TRANS_SINE)
+	gecis.set_ease(Tween.EASE_IN_OUT)
+	gecis.tween_property(self, "position", eski_kamera_konumu, 0.8)
+	gecis.tween_property(self, "rotation", Vector3(eski_dikey_aci, eski_yatay_aci, 0.0), 0.8)
+	await gecis.finished
+
+	# Acilari geri yukle, serbest bakinma moduna don ve imleci yakala
+	yatay_aci = eski_yatay_aci
+	dikey_aci = eski_dikey_aci
+	pencere_modu = false
+	kamera_geciste = false
+	if crosshair != null:
+		crosshair.visible = true
+	imlec_ayarla(true)
+
+
+func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
+	# Fare konumundan 3D dunyaya isin at ve "etkilesim" grubundaki nesneyi bul
+	var baslangic := project_ray_origin(fare_konumu)
+	var yon := project_ray_normal(fare_konumu)
+	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 6.0)
+	var sonuc := get_world_3d().direct_space_state.intersect_ray(sorgu)
+	if sonuc.is_empty():
+		return null
+	var hedef = sonuc.get("collider")
+	if hedef is Node3D and hedef.is_in_group("etkilesim"):
+		return hedef
+	return null
+
+
+func vurguyu_temizle() -> void:
+	# Vurgulanan nesnenin malzemelerini eski haline dondur
+	for kayit in eski_emisyonlar:
+		var malzeme: StandardMaterial3D = kayit["malzeme"]
+		if malzeme != null:
+			malzeme.emission_enabled = kayit["acik"]
+			malzeme.emission = kayit["renk"]
+	eski_emisyonlar.clear()
+	vurgulu_nesne = null
+
+
+func vurgu_guncelle(nesne: Node3D) -> void:
+	# Ayni nesne uzerindeysek tekrar islem yapma
+	if nesne == vurgulu_nesne:
+		return
+	vurguyu_temizle()
+	if nesne == null:
+		return
+	# Yeni nesnenin mesh malzemelerine hafif parlama vurgusu uygula
+	vurgulu_nesne = nesne
+	for cocuk in nesne.get_children():
+		if cocuk is MeshInstance3D and cocuk.material_override is StandardMaterial3D:
+			var malzeme: StandardMaterial3D = cocuk.material_override
+			eski_emisyonlar.append({
+				"malzeme": malzeme,
+				"acik": malzeme.emission_enabled,
+				"renk": malzeme.emission,
+			})
+			malzeme.emission_enabled = true
+			malzeme.emission = Color(0.32, 0.26, 0.14)
+
+
 func inceleme_baslat(nesne: Node3D) -> void:
+	# Incelemeye girmeden once fare vurgusunu temizle
+	vurguyu_temizle()
 	# Nesnenin eski yerini ve ebeveynini sakla
 	incelenen_nesne = nesne
 	eski_ebeveyn = nesne.get_parent()
@@ -136,17 +248,22 @@ func inceleme_bitir() -> void:
 	if inceleme_arayuzu != null:
 		inceleme_arayuzu.visible = false
 
-	# Crosshair'i goster ve bakinma moduna don
-	if crosshair != null:
-		crosshair.visible = true
-	imlec_ayarla(true)
+	# Pencere modundaysak X ile cikinca pencere moduna don, degilse serbest bakinmaya don
+	if pencere_modu:
+		if crosshair != null:
+			crosshair.visible = false
+		imlec_ayarla(false)
+	else:
+		if crosshair != null:
+			crosshair.visible = true
+		imlec_ayarla(true)
 	# Inceleme modunun bittigini bildir
 	inceleme_bitti.emit()
 
 
 func _input(olay: InputEvent) -> void:
-	# Karar paneli acikken baska hicbir islem yapma
-	if kilitli:
+	# Karar paneli acikken veya kamera gecis animasyonundayken islem yapma
+	if kilitli or kamera_geciste:
 		return
 
 	# Inceleme modundaysa bakinma yerine sadece nesne dondurmeyi isle (cikis sadece X butonuyla)
@@ -164,6 +281,32 @@ func _input(olay: InputEvent) -> void:
 			incelenen_nesne.rotate(Vector3.UP, olay.relative.x * dondurme_hassasiyeti)
 			incelenen_nesne.rotate(Vector3.RIGHT, olay.relative.y * dondurme_hassasiyeti)
 			incelenen_nesne.basis = incelenen_nesne.basis.orthonormalized()
+		return
+
+	# Pencere modundaysa serbest bakinma yerine fareyle nesne secimi ve vurgu calisir
+	if pencere_modu:
+		if not pencere_etkilesimi_acik:
+			return
+		# Fare diyalog paneli uzerindeyse sahneye isin atma
+		if olay is InputEventMouse and diyalog_paneli != null and diyalog_paneli.visible and diyalog_paneli.get_global_rect().has_point(olay.position):
+			if olay is InputEventMouseMotion:
+				vurguyu_temizle()
+			return
+		# Fare hareket ettikce uzerindeki etkilesimli nesneyi vurgula
+		if olay is InputEventMouseMotion:
+			vurgu_guncelle(fareyle_nesne_bul(olay.position))
+			return
+		# Sol tik ile fare altindaki etkilesimli nesneye tikla
+		if olay is InputEventMouseButton and olay.pressed and olay.button_index == MOUSE_BUTTON_LEFT:
+			var hedef := fareyle_nesne_bul(olay.position)
+			if hedef != null:
+				if hedef.is_in_group("telefon"):
+					telefon_tiklandi.emit()
+				elif hedef.is_in_group("salter"):
+					salter_tiklandi.emit()
+				else:
+					inceleme_baslat(hedef)
+			return
 		return
 
 	# ESC tusuna basildiginda imleci serbest birak veya tekrar yakala
@@ -197,8 +340,8 @@ func _input(olay: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# Inceleme modundayken veya kamera kilitliyken RayCast kontrolu yapma
-	if inceleme_modu or kilitli:
+	# Inceleme modundayken, pencere modundayken, geciste veya kilitliyken RayCast kontrolu yapma
+	if inceleme_modu or kilitli or pencere_modu or kamera_geciste:
 		return
 
 	# Referanslar hazir degilse kontrol yapma
