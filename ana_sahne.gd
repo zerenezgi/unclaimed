@@ -39,9 +39,14 @@ const METINLER: Dictionary = {
 	"gazete_karaborsa_manset": "MÜZEDE SORUŞTURMA: BROŞ KARABORSADA",
 	"gazete_karaborsa_altyazi": "Polis, kayıp broşun yasa dışı bir alıcıya satıldığına dair iz buldu.",
 	"yeniden_basla": "Yeniden Başla",
+	"basla_butonu": "Başla",
+	"ihbarname_baslik": "BORÇ İHBARNAMESİ",
+	"ihbarname_govde": "Gar Kayıp Eşya Bürosu'nun devri nedeniyle doğan 12.000 TL borcun ödenmesi gerekmektedir. Ödeme yapılmazsa büro kapatılacaktır.",
+	"ihbarname_alt": "— Banka",
 }
 
 # Oyun durum degiskenleri
+var oyun_basladi: bool = false
 var baslangic_borcu: int = 12000
 var borc: int = 12000
 var tazminat_toplami: int = 0
@@ -75,6 +80,7 @@ var diyalog_metni: Label
 var tus_ipucu: Label
 var gorevli_notu_paneli: PanelContainer
 var ust_not_yazisi: Label
+var borc_paneli: PanelContainer
 var borc_yazisi: Label
 var telefon_karar_paneli: PanelContainer
 var telefon_buton_kutusu: HBoxContainer
@@ -86,6 +92,9 @@ var ozet_metni: Label
 var gazete_paneli: PanelContainer
 var gazete_manset: Label
 var gazete_altyazi: Label
+var ana_ekran: ColorRect
+var acilis_arka_plan: ColorRect
+var ihbarname_paneli: PanelContainer
 
 
 func _ready() -> void:
@@ -101,7 +110,18 @@ func _ready() -> void:
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
 	borc_ekranini_guncelle()
-	ust_not_goster(METINLER["gorevli_notu"], 5.0)
+
+	# "Yeniden Basla" ile gelindiyse ana ekran ve ihbarnameyi atla, dogrudan oyuna gir
+	if get_tree().root.has_meta("ana_ekrani_atla") and get_tree().root.get_meta("ana_ekrani_atla"):
+		get_tree().root.remove_meta("ana_ekrani_atla")
+		ana_ekran.visible = false
+		acilis_arka_plan.visible = false
+		oyunu_baslat()
+	else:
+		# Ilk acilista ana ekrani goster, imleci serbest birak ve kamerayi kilitle
+		ana_ekran.visible = true
+		if kamera_dugumu != null:
+			kamera_dugumu.kilitle(true)
 
 
 func ortam_kur() -> void:
@@ -552,8 +572,8 @@ func arayuz_kur() -> Dictionary:
 	kapat_butonu.add_theme_font_size_override("font_size", 22)
 	inceleme_paneli.add_child(kapat_butonu)
 
-	# Sol ust kosedeki borc sayaci paneli
-	var borc_paneli := PanelContainer.new()
+	# Sol ust kosedeki borc sayaci paneli (oyun baslayinca gorunur)
+	borc_paneli = PanelContainer.new()
 	borc_paneli.name = "BorcPaneli"
 	borc_paneli.anchor_left = 0.0
 	borc_paneli.anchor_top = 0.0
@@ -561,6 +581,7 @@ func arayuz_kur() -> Dictionary:
 	borc_paneli.anchor_bottom = 0.0
 	borc_paneli.offset_left = 20.0
 	borc_paneli.offset_top = 20.0
+	borc_paneli.visible = false
 	borc_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	borc_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(14.0, 8.0))
 	katman.add_child(borc_paneli)
@@ -585,6 +606,7 @@ func arayuz_kur() -> Dictionary:
 	gorevli_notu_paneli.offset_top = 20.0
 	gorevli_notu_paneli.offset_right = 250.0
 	gorevli_notu_paneli.offset_bottom = 62.0
+	gorevli_notu_paneli.visible = false
 	gorevli_notu_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gorevli_notu_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(16.0, 8.0))
 	katman.add_child(gorevli_notu_paneli)
@@ -869,6 +891,118 @@ func arayuz_kur() -> Dictionary:
 	yeniden_butonu.pressed.connect(oyunu_yeniden_baslat)
 	gazete_kutu.add_child(yeniden_butonu)
 
+	# Ana ekran (koyu lacivert tam ekran zemin, logo ve "Basla" butonu)
+	ana_ekran = ColorRect.new()
+	ana_ekran.name = "AnaEkran"
+	ana_ekran.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ana_ekran.color = Color(0.03, 0.05, 0.12, 1.0)
+	ana_ekran.mouse_filter = Control.MOUSE_FILTER_STOP
+	ana_ekran.visible = false
+	katman.add_child(ana_ekran)
+
+	# Logo ve butonu ekranin ortasinda (~%50 genislik) dikey dizen kapsayici
+	var ana_kutu := VBoxContainer.new()
+	ana_kutu.name = "AnaEkranKutu"
+	ana_kutu.anchor_left = 0.25
+	ana_kutu.anchor_top = 0.0
+	ana_kutu.anchor_right = 0.75
+	ana_kutu.anchor_bottom = 1.0
+	ana_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	ana_kutu.add_theme_constant_override("separation", 28)
+	ana_ekran.add_child(ana_kutu)
+
+	# Oranini koruyan oyun logosu (res://ui/logo.png)
+	var logo := TextureRect.new()
+	logo.name = "LogoResmi"
+	logo.texture = load("res://ui/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	logo.custom_minimum_size = Vector2(0.0, 320.0)
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ana_kutu.add_child(logo)
+
+	# Ana ekran "Basla" butonu
+	var basla_butonu := Button.new()
+	basla_butonu.name = "BaslaButonu"
+	basla_butonu.text = METINLER["basla_butonu"]
+	basla_butonu.custom_minimum_size = Vector2(200.0, 50.0)
+	basla_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	basla_butonu.focus_mode = Control.FOCUS_NONE
+	basla_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.16, 0.19, 0.28, 0.92)))
+	basla_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.29, 0.42, 0.98)))
+	basla_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.10, 0.13, 0.20, 1.0)))
+	basla_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	basla_butonu.add_theme_font_size_override("font_size", 20)
+	basla_butonu.pressed.connect(acilis_ekranini_baslat)
+	ana_kutu.add_child(basla_butonu)
+
+	# Acilis ekrani siyah arka plani (borc ihbarnamesi bunun icinde gosterilir)
+	acilis_arka_plan = ColorRect.new()
+	acilis_arka_plan.name = "AcilisArkaPlan"
+	acilis_arka_plan.set_anchors_preset(Control.PRESET_FULL_RECT)
+	acilis_arka_plan.color = Color(0.0, 0.0, 0.0, 1.0)
+	acilis_arka_plan.mouse_filter = Control.MOUSE_FILTER_STOP
+	acilis_arka_plan.visible = false
+	katman.add_child(acilis_arka_plan)
+
+	# Krem kagit renkli ortalanmis borc ihbarnamesi paneli
+	ihbarname_paneli = PanelContainer.new()
+	ihbarname_paneli.name = "IhbarnamePaneli"
+	ihbarname_paneli.anchor_left = 0.5
+	ihbarname_paneli.anchor_top = 0.5
+	ihbarname_paneli.anchor_right = 0.5
+	ihbarname_paneli.anchor_bottom = 0.5
+	ihbarname_paneli.offset_left = -280.0
+	ihbarname_paneli.offset_top = -150.0
+	ihbarname_paneli.offset_right = 280.0
+	ihbarname_paneli.offset_bottom = 150.0
+	ihbarname_paneli.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	ihbarname_paneli.add_theme_stylebox_override("panel", gazete_stili_olustur())
+	acilis_arka_plan.add_child(ihbarname_paneli)
+
+	# Ihbarname icerigini dikey dizen kapsayici
+	var ihbarname_kutu := VBoxContainer.new()
+	ihbarname_kutu.name = "IhbarnameKutu"
+	ihbarname_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	ihbarname_kutu.add_theme_constant_override("separation", 16)
+	ihbarname_paneli.add_child(ihbarname_kutu)
+
+	# Ihbarname basligi
+	var ihbarname_baslik := Label.new()
+	ihbarname_baslik.name = "IhbarnameBaslik"
+	ihbarname_baslik.text = METINLER["ihbarname_baslik"]
+	ihbarname_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ihbarname_baslik.add_theme_color_override("font_color", Color(0.10, 0.08, 0.06, 1.0))
+	ihbarname_baslik.add_theme_font_size_override("font_size", 24)
+	ihbarname_kutu.add_child(ihbarname_baslik)
+
+	# Baslik alti ince koyu cizgi
+	var ihbarname_cizgi := ColorRect.new()
+	ihbarname_cizgi.name = "IhbarnameCizgi"
+	ihbarname_cizgi.custom_minimum_size = Vector2(0.0, 2.0)
+	ihbarname_cizgi.color = Color(0.18, 0.15, 0.12, 0.85)
+	ihbarname_kutu.add_child(ihbarname_cizgi)
+
+	# Ihbarname govde metni
+	var ihbarname_govde := Label.new()
+	ihbarname_govde.name = "IhbarnameGovde"
+	ihbarname_govde.text = METINLER["ihbarname_govde"]
+	ihbarname_govde.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ihbarname_govde.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ihbarname_govde.add_theme_color_override("font_color", Color(0.16, 0.14, 0.12, 1.0))
+	ihbarname_govde.add_theme_font_size_override("font_size", 17)
+	ihbarname_kutu.add_child(ihbarname_govde)
+
+	# Ihbarname alt imza metni
+	var ihbarname_alt := Label.new()
+	ihbarname_alt.name = "IhbarnameAlt"
+	ihbarname_alt.text = METINLER["ihbarname_alt"]
+	ihbarname_alt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ihbarname_alt.add_theme_color_override("font_color", Color(0.20, 0.18, 0.16, 1.0))
+	ihbarname_alt.add_theme_font_size_override("font_size", 16)
+	ihbarname_kutu.add_child(ihbarname_alt)
+
 	return {
 		"crosshair": nisan,
 		"inceleme_arayuzu": inceleme_paneli,
@@ -1085,8 +1219,45 @@ func gazeteyi_goster() -> void:
 	gazete_paneli.visible = true
 
 
+func acilis_ekranini_baslat() -> void:
+	# Ana ekrani gizle ve siyah acilis ekraninda ihbarnameyi goster
+	ana_ekran.visible = false
+	acilis_arka_plan.visible = true
+	ihbarname_paneli.modulate = Color(1.0, 1.0, 1.0, 0.0)
+
+	# 1 saniyede belirsin
+	var acilis_anim := create_tween()
+	acilis_anim.tween_property(ihbarname_paneli, "modulate:a", 1.0, 1.0)
+	await acilis_anim.finished
+
+	# 4 saniye ekranda kalsin
+	await get_tree().create_timer(4.0).timeout
+
+	# 1 saniyede siyaha solsun
+	var kapanis_anim := create_tween()
+	kapanis_anim.tween_property(ihbarname_paneli, "modulate:a", 0.0, 1.0)
+	await kapanis_anim.finished
+
+	# Acilis ekranini kapat ve oyunu baslat
+	acilis_arka_plan.visible = false
+	oyunu_baslat()
+
+
+func oyunu_baslat() -> void:
+	# Oyunu aktif hale getir, borc sayacini ve gorevli notunu goster, imleci yakala
+	oyun_basladi = true
+	if borc_paneli != null:
+		borc_paneli.visible = true
+	borc_ekranini_guncelle()
+	if kamera_dugumu != null:
+		kamera_dugumu.kilitle(false)
+	ust_not_goster(METINLER["gorevli_notu"], 5.0)
+
+
 func oyunu_yeniden_baslat() -> void:
-	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (fare CAPTURED olarak baslar)
+	# Ana ekran ve ihbarnameyi atlayip dogrudan oyuna donmek icin isaret birak
+	get_tree().root.set_meta("ana_ekrani_atla", true)
+	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (sesler tek kopya devam eder)
 	get_tree().reload_current_scene()
 
 
@@ -1117,8 +1288,8 @@ func sonuc_goster(mesaj: String) -> void:
 
 
 func _input(olay: InputEvent) -> void:
-	# Telefon karar paneli acikken veya vardiya bittiginde klavye islemlerini engelle
-	if telefon_paneli_acik or vardiya_bitti:
+	# Oyun baslamadan, telefon paneli acikken veya vardiya bittiginde klavye islemlerini engelle
+	if not oyun_basladi or telefon_paneli_acik or vardiya_bitti:
 		return
 
 	# [F] tusu sadece brosu incelerken UV fenerini acip kapatir
