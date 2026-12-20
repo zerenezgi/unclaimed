@@ -3,6 +3,7 @@ extends Camera3D
 # Inceleme modunun basladigini ve bittigini bildiren sinyaller
 signal inceleme_basladi
 signal inceleme_bitti
+signal telefon_tiklandi
 
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
@@ -13,6 +14,8 @@ var yatay_aci: float = 0.0
 var dikey_aci: float = 0.0
 # Imlecin yakali olup olmadigini tutar
 var imlec_yakali: bool = true
+# Telefon karar paneli acikken tum kamera ve etkilesimleri kilitler
+var kilitli: bool = false
 
 # Inceleme modu durum degiskenleri
 var inceleme_modu: bool = false
@@ -78,6 +81,19 @@ func imlec_ayarla(yakala: bool) -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if yakala else Input.MOUSE_MODE_VISIBLE)
 
 
+func kilitle(durum: bool) -> void:
+	# Telefon karar paneli acikken kamerayi kilitle ve imleci goster
+	kilitli = durum
+	if durum:
+		if crosshair != null:
+			crosshair.visible = false
+		imlec_ayarla(false)
+	else:
+		if crosshair != null:
+			crosshair.visible = true
+		imlec_ayarla(true)
+
+
 func inceleme_baslat(nesne: Node3D) -> void:
 	# Nesnenin eski yerini ve ebeveynini sakla
 	incelenen_nesne = nesne
@@ -128,6 +144,10 @@ func inceleme_bitir() -> void:
 
 
 func _input(olay: InputEvent) -> void:
+	# Karar paneli acikken baska hicbir islem yapma
+	if kilitli:
+		return
+
 	# Inceleme modundaysa bakinma yerine sadece nesne dondurmeyi isle (cikis sadece X butonuyla)
 	if inceleme_modu:
 		# Sol tik basili tutuldugunda surukleme durumunu guncelle
@@ -158,7 +178,11 @@ func _input(olay: InputEvent) -> void:
 		if isin != null and isin.is_colliding():
 			var hedef := isin.get_collider()
 			if hedef is Node3D and hedef.is_in_group("etkilesim"):
-				inceleme_baslat(hedef)
+				# Telefon ise 3D inceleme yerine telefon sinyalini yay
+				if hedef.is_in_group("telefon"):
+					telefon_tiklandi.emit()
+				else:
+					inceleme_baslat(hedef)
 				return
 
 	# Imlec yakaliysa fare hareketini kamera acisina cevir
@@ -170,8 +194,8 @@ func _input(olay: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# Inceleme modundayken RayCast kontrolu yapma
-	if inceleme_modu:
+	# Inceleme modundayken veya kamera kilitliyken RayCast kontrolu yapma
+	if inceleme_modu or kilitli:
 		return
 
 	# Referanslar hazir degilse kontrol yapma

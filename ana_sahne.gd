@@ -13,6 +13,14 @@ const METINLER: Dictionary = {
 	"sonuc_baslik": "Sonuç",
 	"yanlis_teslim": "Yanlış kişiye verdin. Tazminat: 500.",
 	"dogru_red": "Doğru karar. Dolandırıcı gitti.",
+	"bros_notu": "Görevli: Bunu müzenin yanındaki rayda buldum.",
+	"muze_muhru": "MÜZE MÜHRÜ",
+	"telefon_bos": "Şimdilik aranacak kimse yok.",
+	"telefon_baslik": "Telefon",
+	"polisi_ara": "Polisi Ara",
+	"karaborsaya_sat": "Karaborsaya Sat",
+	"polis_sonuc": "Polis broşu müzeye teslim etti. Küçük bir ödül aldın.",
+	"karaborsa_sonuc": "Karaborsa alıcısı broşu aldı. Büyük bir kazanç, ama risk büyük.",
 }
 
 # Oyun durum degiskenleri
@@ -20,8 +28,24 @@ var borc: int = 12000
 var ziyaretci_aktif: bool = false
 var ilk_inceleme_yapildi: bool = false
 var karar_verildi: bool = false
+var bros_masada: bool = false
+var uv_acik: bool = false
+var muhur_goruldu: bool = false
+var karar: String = ""
+var telefon_paneli_acik: bool = false
+var ust_not_sayaci: int = 0
+
+# Normal ve UV isigi ortam renk degerleri
+var normal_ortam_rengi: Color = Color(0.09, 0.12, 0.22)
+var normal_ortam_enerjisi: float = 0.35
+var uv_ortam_rengi: Color = Color(0.45, 0.18, 0.78)
+var uv_ortam_enerjisi: float = 0.65
 
 # Sahne ve arayuz referanslari
+var ortam_kaynagi: Environment
+var bros_dugumu: StaticBody3D
+var bros_carpismasi: CollisionShape3D
+var muze_muhru_yazisi: Label3D
 var ziyaretci_dugumu: Node3D
 var kamera_dugumu: Camera3D
 var diyalog_paneli: PanelContainer
@@ -29,7 +53,11 @@ var konusan_adi: Label
 var diyalog_metni: Label
 var tus_ipucu: Label
 var gorevli_notu_paneli: PanelContainer
+var ust_not_yazisi: Label
 var borc_yazisi: Label
+var telefon_karar_paneli: PanelContainer
+var telefon_buton_kutusu: HBoxContainer
+var telefon_sonuc_yazisi: Label
 
 
 func _ready() -> void:
@@ -37,11 +65,13 @@ func _ready() -> void:
 	# Kalan sahne parcalarini sirayla olustur
 	ortam_kur()
 	etkilesim_kubu_kur()
+	bros_kur()
+	telefon_kur()
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
 	borc_ekranini_guncelle()
-	gorevli_notunu_gizle()
+	ust_not_goster(METINLER["gorevli_notu"], 5.0)
 
 
 func ortam_kur() -> void:
@@ -52,8 +82,9 @@ func ortam_kur() -> void:
 	ortam.background_mode = Environment.BG_COLOR
 	ortam.background_color = Color(0.03, 0.05, 0.12)
 	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ortam.ambient_light_color = Color(0.09, 0.12, 0.22)
-	ortam.ambient_light_energy = 0.35
+	ortam.ambient_light_color = normal_ortam_rengi
+	ortam.ambient_light_energy = normal_ortam_enerjisi
+	ortam_kaynagi = ortam
 	dunya_ortami.environment = ortam
 	add_child(dunya_ortami)
 
@@ -109,6 +140,116 @@ func etkilesim_kubu_kur() -> void:
 	govde.add_child(yazi)
 
 	add_child(govde)
+
+
+func bros_kur() -> void:
+	# Dolandirici gittikten sonra masaya gelecek bros (yassi pirinc silindir)
+	bros_dugumu = StaticBody3D.new()
+	bros_dugumu.name = "BrosNesnesi"
+	bros_dugumu.position = Vector3(0.28, 0.805, -0.95)
+	bros_dugumu.visible = false
+	# "etkilesim" grubuna ekle
+	bros_dugumu.add_to_group("etkilesim")
+
+	# Carpisma sekli (gizliyken devre disi ki gorunmez brosa tiklanmasin)
+	bros_carpismasi = CollisionShape3D.new()
+	bros_carpismasi.name = "BrosCarpisma"
+	var sekil := CylinderShape3D.new()
+	sekil.radius = 0.065
+	sekil.height = 0.03
+	bros_carpismasi.shape = sekil
+	bros_carpismasi.disabled = true
+	bros_dugumu.add_child(bros_carpismasi)
+
+	# Yassi pirinc renkli silindir model
+	var gorunum := MeshInstance3D.new()
+	gorunum.name = "BrosGorunumu"
+	var silindir := CylinderMesh.new()
+	silindir.top_radius = 0.065
+	silindir.bottom_radius = 0.065
+	silindir.height = 0.03
+	gorunum.mesh = silindir
+	var pirinc_malzeme := StandardMaterial3D.new()
+	pirinc_malzeme.albedo_color = Color(0.82, 0.64, 0.26)
+	pirinc_malzeme.metallic = 0.4
+	pirinc_malzeme.roughness = 0.35
+	gorunum.material_override = pirinc_malzeme
+	bros_dugumu.add_child(gorunum)
+
+	# Arka (-Y) yuzde yalnizca UV acikken parlayan gizli "MUZE MUHRU" yazisi
+	muze_muhru_yazisi = Label3D.new()
+	muze_muhru_yazisi.name = "MuzeMuhruYazisi"
+	muze_muhru_yazisi.text = METINLER["muze_muhru"]
+	var yazi_tipi := SystemFont.new()
+	yazi_tipi.font_weight = 900
+	muze_muhru_yazisi.font = yazi_tipi
+	muze_muhru_yazisi.font_size = 48
+	muze_muhru_yazisi.pixel_size = 0.00042
+	muze_muhru_yazisi.autowrap_mode = TextServer.AUTOWRAP_WORD
+	muze_muhru_yazisi.width = 220.0
+	# Mor/mavi parlak UV rengi ve yuksek kontrastli koyu dis cizgi
+	muze_muhru_yazisi.modulate = Color(0.75, 0.38, 1.0, 1.0)
+	muze_muhru_yazisi.outline_modulate = Color(0.18, 0.04, 0.45, 1.0)
+	muze_muhru_yazisi.outline_size = 16
+	muze_muhru_yazisi.shaded = false
+	muze_muhru_yazisi.double_sided = false
+	muze_muhru_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	muze_muhru_yazisi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	muze_muhru_yazisi.position = Vector3(0.0, -0.016, 0.0)
+	muze_muhru_yazisi.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+	# UV kapaliyken hic gorunmesin
+	muze_muhru_yazisi.visible = false
+	bros_dugumu.add_child(muze_muhru_yazisi)
+
+	add_child(bros_dugumu)
+
+
+func telefon_kur() -> void:
+	# Masada duran basit telefon (kucuk koyu kutu + ustte silindir ahize)
+	var telefon := StaticBody3D.new()
+	telefon.name = "TelefonNesnesi"
+	telefon.position = Vector3(0.72, 0.79, -1.15)
+	# Etkilesim ve telefon gruplarina ekle
+	telefon.add_to_group("etkilesim")
+	telefon.add_to_group("telefon")
+
+	# Carpisma sekli
+	var carpisma := CollisionShape3D.new()
+	carpisma.name = "TelefonCarpisma"
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(0.24, 0.17, 0.20)
+	carpisma.shape = sekil
+	carpisma.position = Vector3(0.0, 0.085, 0.0)
+	telefon.add_child(carpisma)
+
+	# Koyu telefon malzemesi
+	var koyu_malzeme := StandardMaterial3D.new()
+	koyu_malzeme.albedo_color = Color(0.11, 0.11, 0.13)
+
+	# Telefon govdesi (kucuk kutu)
+	var govde := MeshInstance3D.new()
+	govde.name = "TelefonGovde"
+	var kutu := BoxMesh.new()
+	kutu.size = Vector3(0.22, 0.10, 0.18)
+	govde.mesh = kutu
+	govde.material_override = koyu_malzeme
+	govde.position = Vector3(0.0, 0.05, 0.0)
+	telefon.add_child(govde)
+
+	# Telefon ahizesi (ustte yatay kucuk silindir)
+	var ahize := MeshInstance3D.new()
+	ahize.name = "TelefonAhize"
+	var silindir := CylinderMesh.new()
+	silindir.top_radius = 0.032
+	silindir.bottom_radius = 0.032
+	silindir.height = 0.24
+	ahize.mesh = silindir
+	ahize.material_override = koyu_malzeme
+	ahize.position = Vector3(0.0, 0.125, 0.0)
+	ahize.rotation = Vector3(0.0, 0.0, PI / 2.0)
+	telefon.add_child(ahize)
+
+	add_child(telefon)
 
 
 func ziyaretci_kur() -> void:
@@ -283,31 +424,31 @@ func arayuz_kur() -> Dictionary:
 	borc_yazisi.add_theme_font_size_override("font_size", 18)
 	borc_paneli.add_child(borc_yazisi)
 
-	# Ust ortada oyun basinda 5 saniye gorunen gorevli notu paneli
+	# Ust ortada kisa sureli bilgi notu paneli
 	gorevli_notu_paneli = PanelContainer.new()
 	gorevli_notu_paneli.name = "GorevliNotuPaneli"
 	gorevli_notu_paneli.anchor_left = 0.5
 	gorevli_notu_paneli.anchor_top = 0.0
 	gorevli_notu_paneli.anchor_right = 0.5
 	gorevli_notu_paneli.anchor_bottom = 0.0
-	gorevli_notu_paneli.offset_left = -210.0
+	gorevli_notu_paneli.offset_left = -250.0
 	gorevli_notu_paneli.offset_top = 20.0
-	gorevli_notu_paneli.offset_right = 210.0
+	gorevli_notu_paneli.offset_right = 250.0
 	gorevli_notu_paneli.offset_bottom = 62.0
 	gorevli_notu_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gorevli_notu_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(16.0, 8.0))
 	katman.add_child(gorevli_notu_paneli)
 
-	# Gorevli notu metni
-	var gorevli_notu := Label.new()
-	gorevli_notu.name = "GorevliNotu"
-	gorevli_notu.text = METINLER["gorevli_notu"]
-	gorevli_notu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gorevli_notu.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	gorevli_notu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gorevli_notu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
-	gorevli_notu.add_theme_font_size_override("font_size", 16)
-	gorevli_notu_paneli.add_child(gorevli_notu)
+	# Ust bilgi notu metni
+	ust_not_yazisi = Label.new()
+	ust_not_yazisi.name = "GorevliNotu"
+	ust_not_yazisi.text = METINLER["gorevli_notu"]
+	ust_not_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ust_not_yazisi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ust_not_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ust_not_yazisi.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
+	ust_not_yazisi.add_theme_font_size_override("font_size", 16)
+	gorevli_notu_paneli.add_child(ust_not_yazisi)
 
 	# Ekranin alt ortasindaki koyu yari saydam diyalog paneli
 	diyalog_paneli = PanelContainer.new()
@@ -360,6 +501,84 @@ func arayuz_kur() -> Dictionary:
 	tus_ipucu.add_theme_font_size_override("font_size", 14)
 	diyalog_kutu.add_child(tus_ipucu)
 
+	# Ekranin ortasinda acilan telefon karar paneli
+	telefon_karar_paneli = PanelContainer.new()
+	telefon_karar_paneli.name = "TelefonKararPaneli"
+	telefon_karar_paneli.anchor_left = 0.5
+	telefon_karar_paneli.anchor_top = 0.5
+	telefon_karar_paneli.anchor_right = 0.5
+	telefon_karar_paneli.anchor_bottom = 0.5
+	telefon_karar_paneli.offset_left = -240.0
+	telefon_karar_paneli.offset_top = -95.0
+	telefon_karar_paneli.offset_right = 240.0
+	telefon_karar_paneli.offset_bottom = 95.0
+	telefon_karar_paneli.visible = false
+	telefon_karar_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
+	telefon_karar_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(24.0, 20.0))
+	katman.add_child(telefon_karar_paneli)
+
+	# Telefon panel icerigini dikey dizen kapsayici
+	var telefon_kutu := VBoxContainer.new()
+	telefon_kutu.name = "TelefonKutu"
+	telefon_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	telefon_kutu.add_theme_constant_override("separation", 16)
+	telefon_karar_paneli.add_child(telefon_kutu)
+
+	# Telefon panel basligi
+	var telefon_baslik := Label.new()
+	telefon_baslik.name = "TelefonBaslik"
+	telefon_baslik.text = METINLER["telefon_baslik"]
+	telefon_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	telefon_baslik.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
+	telefon_baslik.add_theme_font_size_override("font_size", 20)
+	telefon_kutu.add_child(telefon_baslik)
+
+	# Iki karar butonunu yan yana dizen kapsayici
+	telefon_buton_kutusu = HBoxContainer.new()
+	telefon_buton_kutusu.name = "TelefonButonKutusu"
+	telefon_buton_kutusu.alignment = BoxContainer.ALIGNMENT_CENTER
+	telefon_buton_kutusu.add_theme_constant_override("separation", 16)
+	telefon_kutu.add_child(telefon_buton_kutusu)
+
+	# "Polisi Ara" butonu
+	var polis_butonu := Button.new()
+	polis_butonu.name = "PolisButonu"
+	polis_butonu.text = METINLER["polisi_ara"]
+	polis_butonu.custom_minimum_size = Vector2(180.0, 46.0)
+	polis_butonu.focus_mode = Control.FOCUS_NONE
+	polis_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.16, 0.22, 0.30, 0.90)))
+	polis_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.33, 0.44, 0.95)))
+	polis_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.12, 0.16, 0.22, 1.0)))
+	polis_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	polis_butonu.add_theme_font_size_override("font_size", 16)
+	polis_butonu.pressed.connect(telefon_karari_ver.bind("polis"))
+	telefon_buton_kutusu.add_child(polis_butonu)
+
+	# "Karaborsaya Sat" butonu
+	var karaborsa_butonu := Button.new()
+	karaborsa_butonu.name = "KaraborsaButonu"
+	karaborsa_butonu.text = METINLER["karaborsaya_sat"]
+	karaborsa_butonu.custom_minimum_size = Vector2(180.0, 46.0)
+	karaborsa_butonu.focus_mode = Control.FOCUS_NONE
+	karaborsa_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.28, 0.16, 0.18, 0.90)))
+	karaborsa_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.38, 0.22, 0.25, 0.95)))
+	karaborsa_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.20, 0.11, 0.13, 1.0)))
+	karaborsa_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	karaborsa_butonu.add_theme_font_size_override("font_size", 16)
+	karaborsa_butonu.pressed.connect(telefon_karari_ver.bind("karaborsa"))
+	telefon_buton_kutusu.add_child(karaborsa_butonu)
+
+	# Telefon kararindan sonra gosterilecek sonuc yazisi
+	telefon_sonuc_yazisi = Label.new()
+	telefon_sonuc_yazisi.name = "TelefonSonucYazisi"
+	telefon_sonuc_yazisi.text = ""
+	telefon_sonuc_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	telefon_sonuc_yazisi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	telefon_sonuc_yazisi.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
+	telefon_sonuc_yazisi.add_theme_font_size_override("font_size", 16)
+	telefon_sonuc_yazisi.visible = false
+	telefon_kutu.add_child(telefon_sonuc_yazisi)
+
 	return {
 		"crosshair": nisan,
 		"inceleme_arayuzu": inceleme_paneli,
@@ -376,17 +595,24 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera.crosshair = arayuz["crosshair"]
 	kamera.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
 	kamera.kapat_butonu = arayuz["kapat_butonu"]
-	# Inceleme modu sinyallerini bagla ve kamera referansini sakla
+	# Inceleme modu ve telefon sinyallerini bagla, kamera referansini sakla
 	kamera.inceleme_basladi.connect(inceleme_baslayinca)
 	kamera.inceleme_bitti.connect(inceleme_bitince)
+	kamera.telefon_tiklandi.connect(telefon_tiklaninca)
 	kamera_dugumu = kamera
 	add_child(kamera)
 
 
-func gorevli_notunu_gizle() -> void:
-	# Gorevli notunu 5 saniye sonra gizle
-	await get_tree().create_timer(5.0).timeout
+func ust_not_goster(metin: String, sure: float) -> void:
+	# Ust notu goster ve sure dolunca (yeni not gelmediyse) gizle
+	ust_not_sayaci += 1
+	var mevcut_id: int = ust_not_sayaci
+	if ust_not_yazisi != null:
+		ust_not_yazisi.text = metin
 	if gorevli_notu_paneli != null:
+		gorevli_notu_paneli.visible = true
+	await get_tree().create_timer(sure).timeout
+	if ust_not_sayaci == mevcut_id and gorevli_notu_paneli != null:
 		gorevli_notu_paneli.visible = false
 
 
@@ -424,6 +650,9 @@ func inceleme_baslayinca() -> void:
 
 
 func inceleme_bitince() -> void:
+	# Inceleme kapanirken UV aciksa kapat ve isigi normale dondur
+	if uv_acik:
+		uv_ayarla(false)
 	# Ziyaretci hala buradaysa diyalog panelini geri goster
 	if ziyaretci_aktif and diyalog_paneli != null:
 		diyalog_paneli.visible = true
@@ -431,6 +660,77 @@ func inceleme_bitince() -> void:
 	if not ilk_inceleme_yapildi:
 		ilk_inceleme_yapildi = true
 		ziyaretciyi_gecikmeli_getir()
+
+
+func uv_ayarla(acik: bool) -> void:
+	# UV feneri durumunu, gizli muhru ve ortam isigini guncelle
+	uv_acik = acik
+	if muze_muhru_yazisi != null:
+		muze_muhru_yazisi.visible = acik
+	if acik:
+		muhur_goruldu = true
+	if ortam_kaynagi != null:
+		ortam_kaynagi.ambient_light_color = uv_ortam_rengi if acik else normal_ortam_rengi
+		ortam_kaynagi.ambient_light_energy = uv_ortam_enerjisi if acik else normal_ortam_enerjisi
+	if kamera_dugumu != null and kamera_dugumu.inceleme_isigi != null:
+		kamera_dugumu.inceleme_isigi.light_color = Color(0.72, 0.52, 1.0) if acik else Color(1.0, 0.96, 0.90)
+
+
+func bros_gecikmeli_getir() -> void:
+	# Ziyaretci gittikten 2 saniye sonra brosu masaya koy ve gorevli notunu goster
+	await get_tree().create_timer(2.0).timeout
+	bros_masada = true
+	bros_dugumu.visible = true
+	bros_carpismasi.disabled = false
+	ust_not_goster(METINLER["bros_notu"], 5.0)
+
+
+func telefon_tiklaninca() -> void:
+	# Panel zaten aciksa tekrar acma
+	if telefon_paneli_acik:
+		return
+	# Bros gelmediyse, muhur gorulmediyse veya karar verildiyse kisa uyari goster
+	if not bros_masada or not muhur_goruldu or karar != "":
+		ust_not_goster(METINLER["telefon_bos"], 2.5)
+		return
+	# Karar panelini ac ve kamerayi kilitle
+	telefon_paneli_acik = true
+	telefon_buton_kutusu.visible = true
+	telefon_sonuc_yazisi.visible = false
+	telefon_karar_paneli.visible = true
+	if kamera_dugumu != null:
+		kamera_dugumu.kilitle(true)
+
+
+func telefon_karari_ver(secim: String) -> void:
+	# Ayni anda birden fazla karar verilmesini onle
+	if karar != "":
+		return
+	karar = secim
+
+	# Karar verilince brosu masadan kaldir
+	bros_masada = false
+	bros_dugumu.visible = false
+	bros_carpismasi.disabled = true
+
+	# Secime gore borcu azalt ve sonuc mesajini ayarla
+	if secim == "polis":
+		borc_degistir(-1500)
+		telefon_sonuc_yazisi.text = METINLER["polis_sonuc"]
+	else:
+		borc_degistir(-6000)
+		telefon_sonuc_yazisi.text = METINLER["karaborsa_sonuc"]
+
+	# Butonlari gizle, sonuc mesajini 3 saniye goster
+	telefon_buton_kutusu.visible = false
+	telefon_sonuc_yazisi.visible = true
+	await get_tree().create_timer(3.0).timeout
+
+	# Paneli kapat ve imleci tekrar yakalanmis moda dondur
+	telefon_karar_paneli.visible = false
+	telefon_paneli_acik = false
+	if kamera_dugumu != null:
+		kamera_dugumu.kilitle(false)
 
 
 func ziyaretciyi_gecikmeli_getir() -> void:
@@ -455,9 +755,21 @@ func sonuc_goster(mesaj: String) -> void:
 	ziyaretci_aktif = false
 	ziyaretci_dugumu.visible = false
 	diyalog_paneli.visible = false
+	# Ziyaretci gittikten 2 saniye sonra brosu masaya getir
+	bros_gecikmeli_getir()
 
 
 func _input(olay: InputEvent) -> void:
+	# Telefon karar paneli acikken klavye islemlerini engelle
+	if telefon_paneli_acik:
+		return
+
+	# [F] tusu sadece brosu incelerken UV fenerini acip kapatir
+	if olay is InputEventKey and olay.pressed and not olay.echo and olay.keycode == KEY_F:
+		if kamera_dugumu != null and kamera_dugumu.inceleme_modu and kamera_dugumu.incelenen_nesne == bros_dugumu:
+			uv_ayarla(not uv_acik)
+		return
+
 	# Q, E, R tuslari sadece ziyaretci varken, karar verilmemisken ve inceleme disinda calisir
 	if not ziyaretci_aktif or karar_verildi:
 		return
