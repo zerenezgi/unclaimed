@@ -4,6 +4,7 @@ extends Camera3D
 signal inceleme_basladi
 signal inceleme_bitti
 signal telefon_tiklandi
+signal salter_tiklandi
 
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
@@ -178,9 +179,11 @@ func _input(olay: InputEvent) -> void:
 		if isin != null and isin.is_colliding():
 			var hedef := isin.get_collider()
 			if hedef is Node3D and hedef.is_in_group("etkilesim"):
-				# Telefon ise 3D inceleme yerine telefon sinyalini yay
+				# Telefon veya salter ise 3D inceleme yerine ilgili sinyali yay
 				if hedef.is_in_group("telefon"):
 					telefon_tiklandi.emit()
+				elif hedef.is_in_group("salter"):
+					salter_tiklandi.emit()
 				else:
 					inceleme_baslat(hedef)
 				return

@@ -21,10 +21,26 @@ const METINLER: Dictionary = {
 	"karaborsaya_sat": "Karaborsaya Sat",
 	"polis_sonuc": "Polis broşu müzeye teslim etti. Küçük bir ödül aldın.",
 	"karaborsa_sonuc": "Karaborsa alıcısı broşu aldı. Büyük bir kazanç, ama risk büyük.",
+	"salter_erken": "Daha işim bitmedi.",
+	"vardiya_baslik": "Vardiya Sonu",
+	"ozet_baslangic": "Başlangıç borcu: ",
+	"ozet_tazminat": "Yanlış teslim tazminatı: ",
+	"ozet_odul": "Ödül: ",
+	"ozet_gider": "Vardiya gideri: +300",
+	"ozet_kalan": "Kalan borç: ",
+	"devam_butonu": "Devam",
+	"gazete_baslik": "SABAH GAZETESİ",
+	"gazete_polis_manset": "MÜZENİN KAYIP BROŞU BULUNDU",
+	"gazete_polis_altyazi": "Bir kayıp eşya bürosu çalışanı broşu polise teslim etti.",
+	"gazete_karaborsa_manset": "MÜZEDE SORUŞTURMA: BROŞ KARABORSADA",
+	"gazete_karaborsa_altyazi": "Polis, kayıp broşun yasa dışı bir alıcıya satıldığına dair iz buldu.",
+	"yeniden_basla": "Yeniden Başla",
 }
 
 # Oyun durum degiskenleri
+var baslangic_borcu: int = 12000
 var borc: int = 12000
+var tazminat_toplami: int = 0
 var ziyaretci_aktif: bool = false
 var ilk_inceleme_yapildi: bool = false
 var karar_verildi: bool = false
@@ -33,6 +49,7 @@ var uv_acik: bool = false
 var muhur_goruldu: bool = false
 var karar: String = ""
 var telefon_paneli_acik: bool = false
+var vardiya_bitti: bool = false
 var ust_not_sayaci: int = 0
 
 # Normal ve UV isigi ortam renk degerleri
@@ -58,6 +75,13 @@ var borc_yazisi: Label
 var telefon_karar_paneli: PanelContainer
 var telefon_buton_kutusu: HBoxContainer
 var telefon_sonuc_yazisi: Label
+var salter_kolu: Node3D
+var karartma_perdesi: ColorRect
+var vardiya_ozeti_paneli: PanelContainer
+var ozet_metni: Label
+var gazete_paneli: PanelContainer
+var gazete_manset: Label
+var gazete_altyazi: Label
 
 
 func _ready() -> void:
@@ -67,6 +91,7 @@ func _ready() -> void:
 	etkilesim_kubu_kur()
 	bros_kur()
 	telefon_kur()
+	salter_kur()
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
@@ -252,6 +277,70 @@ func telefon_kur() -> void:
 	add_child(telefon)
 
 
+func salter_kur() -> void:
+	# Masanin yanindaki duvarda vardiya sonu salter kutusu (koyu gri kutu + kirmizi kol)
+	var salter := StaticBody3D.new()
+	salter.name = "SalterNesnesi"
+	salter.position = Vector3(1.30, 1.28, -2.09)
+	# Etkilesim ve salter gruplarina ekle
+	salter.add_to_group("etkilesim")
+	salter.add_to_group("salter")
+
+	# Carpisma sekli
+	var carpisma := CollisionShape3D.new()
+	carpisma.name = "SalterCarpisma"
+	var sekil := BoxShape3D.new()
+	sekil.size = Vector3(0.24, 0.30, 0.18)
+	carpisma.shape = sekil
+	salter.add_child(carpisma)
+
+	# Koyu gri salter kutusu
+	var kutu_gorunum := MeshInstance3D.new()
+	kutu_gorunum.name = "SalterKutu"
+	var kutu_agi := BoxMesh.new()
+	kutu_agi.size = Vector3(0.20, 0.26, 0.08)
+	kutu_gorunum.mesh = kutu_agi
+	var kutu_malzeme := StandardMaterial3D.new()
+	kutu_malzeme.albedo_color = Color(0.22, 0.23, 0.25)
+	kutu_gorunum.material_override = kutu_malzeme
+	salter.add_child(kutu_gorunum)
+
+	# Kirmizi kolun donus mentese noktasi (baslangicta yukari kalkik)
+	salter_kolu = Node3D.new()
+	salter_kolu.name = "SalterKolu"
+	salter_kolu.position = Vector3(0.0, 0.0, 0.04)
+	salter_kolu.rotation = Vector3(deg_to_rad(-35.0), 0.0, 0.0)
+	salter.add_child(salter_kolu)
+
+	# Kirmizi kol malzemesi (hafif gorunur olsun diye dusuk emisyonlu)
+	var kol_malzeme := StandardMaterial3D.new()
+	kol_malzeme.albedo_color = Color(0.85, 0.15, 0.15)
+	kol_malzeme.emission_enabled = true
+	kol_malzeme.emission = Color(0.12, 0.02, 0.02)
+
+	# Salter kolu cubugu
+	var kol_cubuk := MeshInstance3D.new()
+	kol_cubuk.name = "KolCubuk"
+	var cubuk_agi := BoxMesh.new()
+	cubuk_agi.size = Vector3(0.03, 0.03, 0.12)
+	kol_cubuk.mesh = cubuk_agi
+	kol_cubuk.material_override = kol_malzeme
+	kol_cubuk.position = Vector3(0.0, 0.0, 0.06)
+	salter_kolu.add_child(kol_cubuk)
+
+	# Salter kolu tutamaci
+	var kol_tutamac := MeshInstance3D.new()
+	kol_tutamac.name = "KolTutamac"
+	var tutamac_agi := BoxMesh.new()
+	tutamac_agi.size = Vector3(0.07, 0.035, 0.035)
+	kol_tutamac.mesh = tutamac_agi
+	kol_tutamac.material_override = kol_malzeme
+	kol_tutamac.position = Vector3(0.0, 0.0, 0.115)
+	salter_kolu.add_child(kol_tutamac)
+
+	add_child(salter)
+
+
 func ziyaretci_kur() -> void:
 	# Pencere disinda duracak basit dolandirici figurunu olustur
 	ziyaretci_dugumu = Node3D.new()
@@ -346,6 +435,26 @@ func buton_stili_olustur(arka_renk: Color) -> StyleBoxFlat:
 	stil.border_width_right = 1
 	stil.border_width_bottom = 1
 	stil.border_color = Color(1.0, 1.0, 1.0, 0.25)
+	return stil
+
+
+func gazete_stili_olustur() -> StyleBoxFlat:
+	# Sabah gazetesi paneli icin krem renkli kagit stili olustur
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = Color(0.95, 0.91, 0.82, 1.0)
+	stil.corner_radius_top_left = 4
+	stil.corner_radius_top_right = 4
+	stil.corner_radius_bottom_left = 4
+	stil.corner_radius_bottom_right = 4
+	stil.border_width_left = 3
+	stil.border_width_top = 3
+	stil.border_width_right = 3
+	stil.border_width_bottom = 3
+	stil.border_color = Color(0.20, 0.18, 0.15, 1.0)
+	stil.content_margin_left = 32.0
+	stil.content_margin_right = 32.0
+	stil.content_margin_top = 26.0
+	stil.content_margin_bottom = 26.0
 	return stil
 
 
@@ -579,6 +688,146 @@ func arayuz_kur() -> Dictionary:
 	telefon_sonuc_yazisi.visible = false
 	telefon_kutu.add_child(telefon_sonuc_yazisi)
 
+	# Vardiya sonunda ekrani siyaha solduran tam ekran perde
+	karartma_perdesi = ColorRect.new()
+	karartma_perdesi.name = "KarartmaPerdesi"
+	karartma_perdesi.set_anchors_preset(Control.PRESET_FULL_RECT)
+	karartma_perdesi.color = Color(0.0, 0.0, 0.0, 0.0)
+	karartma_perdesi.visible = false
+	karartma_perdesi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	katman.add_child(karartma_perdesi)
+
+	# Siyah zeminde ortalanmis vardiya ozeti paneli
+	vardiya_ozeti_paneli = PanelContainer.new()
+	vardiya_ozeti_paneli.name = "VardiyaOzetiPaneli"
+	vardiya_ozeti_paneli.anchor_left = 0.5
+	vardiya_ozeti_paneli.anchor_top = 0.5
+	vardiya_ozeti_paneli.anchor_right = 0.5
+	vardiya_ozeti_paneli.anchor_bottom = 0.5
+	vardiya_ozeti_paneli.offset_left = -240.0
+	vardiya_ozeti_paneli.offset_top = -170.0
+	vardiya_ozeti_paneli.offset_right = 240.0
+	vardiya_ozeti_paneli.offset_bottom = 170.0
+	vardiya_ozeti_paneli.visible = false
+	vardiya_ozeti_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
+	vardiya_ozeti_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(28.0, 24.0))
+	katman.add_child(vardiya_ozeti_paneli)
+
+	# Ozet icerigini dikey dizen kapsayici
+	var ozet_kutu := VBoxContainer.new()
+	ozet_kutu.name = "OzetKutu"
+	ozet_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	ozet_kutu.add_theme_constant_override("separation", 16)
+	vardiya_ozeti_paneli.add_child(ozet_kutu)
+
+	# "Vardiya Sonu" basligi
+	var ozet_baslik := Label.new()
+	ozet_baslik.name = "OzetBaslik"
+	ozet_baslik.text = METINLER["vardiya_baslik"]
+	ozet_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ozet_baslik.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
+	ozet_baslik.add_theme_font_size_override("font_size", 24)
+	ozet_kutu.add_child(ozet_baslik)
+
+	# Ozet satirlari metni
+	ozet_metni = Label.new()
+	ozet_metni.name = "OzetMetni"
+	ozet_metni.text = ""
+	ozet_metni.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ozet_metni.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95, 1.0))
+	ozet_metni.add_theme_font_size_override("font_size", 17)
+	ozet_metni.add_theme_constant_override("line_spacing", 8)
+	ozet_kutu.add_child(ozet_metni)
+
+	# Gazeteye gecis "Devam" butonu
+	var devam_butonu := Button.new()
+	devam_butonu.name = "DevamButonu"
+	devam_butonu.text = METINLER["devam_butonu"]
+	devam_butonu.custom_minimum_size = Vector2(180.0, 44.0)
+	devam_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	devam_butonu.focus_mode = Control.FOCUS_NONE
+	devam_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.20, 0.22, 0.26, 0.92)))
+	devam_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.30, 0.33, 0.38, 0.98)))
+	devam_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.14, 0.16, 0.18, 1.0)))
+	devam_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	devam_butonu.add_theme_font_size_override("font_size", 16)
+	devam_butonu.pressed.connect(gazeteyi_goster)
+	ozet_kutu.add_child(devam_butonu)
+
+	# Krem renkli sabah gazetesi paneli
+	gazete_paneli = PanelContainer.new()
+	gazete_paneli.name = "GazetePaneli"
+	gazete_paneli.anchor_left = 0.5
+	gazete_paneli.anchor_top = 0.5
+	gazete_paneli.anchor_right = 0.5
+	gazete_paneli.anchor_bottom = 0.5
+	gazete_paneli.offset_left = -300.0
+	gazete_paneli.offset_top = -195.0
+	gazete_paneli.offset_right = 300.0
+	gazete_paneli.offset_bottom = 195.0
+	gazete_paneli.visible = false
+	gazete_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
+	gazete_paneli.add_theme_stylebox_override("panel", gazete_stili_olustur())
+	katman.add_child(gazete_paneli)
+
+	# Gazete icerigini dikey dizen kapsayici
+	var gazete_kutu := VBoxContainer.new()
+	gazete_kutu.name = "GazeteKutu"
+	gazete_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	gazete_kutu.add_theme_constant_override("separation", 14)
+	gazete_paneli.add_child(gazete_kutu)
+
+	# "SABAH GAZETESI" ust basligi
+	var gazete_baslik := Label.new()
+	gazete_baslik.name = "GazeteBaslik"
+	gazete_baslik.text = METINLER["gazete_baslik"]
+	gazete_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gazete_baslik.add_theme_color_override("font_color", Color(0.12, 0.10, 0.08, 1.0))
+	gazete_baslik.add_theme_font_size_override("font_size", 22)
+	gazete_kutu.add_child(gazete_baslik)
+
+	# Baslik alti ince koyu cizgi
+	var cizgi := ColorRect.new()
+	cizgi.name = "GazeteCizgi"
+	cizgi.custom_minimum_size = Vector2(0.0, 2.0)
+	cizgi.color = Color(0.18, 0.15, 0.12, 0.85)
+	gazete_kutu.add_child(cizgi)
+
+	# Buyuk gazete manseti
+	gazete_manset = Label.new()
+	gazete_manset.name = "GazeteManset"
+	gazete_manset.text = ""
+	gazete_manset.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gazete_manset.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gazete_manset.add_theme_color_override("font_color", Color(0.08, 0.07, 0.06, 1.0))
+	gazete_manset.add_theme_font_size_override("font_size", 26)
+	gazete_kutu.add_child(gazete_manset)
+
+	# Kisa gazete alt yazisi
+	gazete_altyazi = Label.new()
+	gazete_altyazi.name = "GazeteAltyazi"
+	gazete_altyazi.text = ""
+	gazete_altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gazete_altyazi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	gazete_altyazi.add_theme_color_override("font_color", Color(0.22, 0.20, 0.18, 1.0))
+	gazete_altyazi.add_theme_font_size_override("font_size", 17)
+	gazete_kutu.add_child(gazete_altyazi)
+
+	# "Yeniden Basla" butonu
+	var yeniden_butonu := Button.new()
+	yeniden_butonu.name = "YenidenBaslaButonu"
+	yeniden_butonu.text = METINLER["yeniden_basla"]
+	yeniden_butonu.custom_minimum_size = Vector2(200.0, 44.0)
+	yeniden_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	yeniden_butonu.focus_mode = Control.FOCUS_NONE
+	yeniden_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.18, 0.16, 0.14, 0.92)))
+	yeniden_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.28, 0.25, 0.22, 0.98)))
+	yeniden_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.12, 0.10, 0.09, 1.0)))
+	yeniden_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	yeniden_butonu.add_theme_font_size_override("font_size", 16)
+	yeniden_butonu.pressed.connect(oyunu_yeniden_baslat)
+	gazete_kutu.add_child(yeniden_butonu)
+
 	return {
 		"crosshair": nisan,
 		"inceleme_arayuzu": inceleme_paneli,
@@ -595,10 +844,11 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera.crosshair = arayuz["crosshair"]
 	kamera.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
 	kamera.kapat_butonu = arayuz["kapat_butonu"]
-	# Inceleme modu ve telefon sinyallerini bagla, kamera referansini sakla
+	# Inceleme modu, telefon ve salter sinyallerini bagla, kamera referansini sakla
 	kamera.inceleme_basladi.connect(inceleme_baslayinca)
 	kamera.inceleme_bitti.connect(inceleme_bitince)
 	kamera.telefon_tiklandi.connect(telefon_tiklaninca)
+	kamera.salter_tiklandi.connect(salter_tiklaninca)
 	kamera_dugumu = kamera
 	add_child(kamera)
 
@@ -733,6 +983,72 @@ func telefon_karari_ver(secim: String) -> void:
 		kamera_dugumu.kilitle(false)
 
 
+func salter_tiklaninca() -> void:
+	# Vardiya zaten bittiyse veya telefon paneli aciksa islem yapma
+	if vardiya_bitti or telefon_paneli_acik:
+		return
+	# Henuz telefon karari verilmediyse kisa uyari goster
+	if karar == "":
+		ust_not_goster(METINLER["salter_erken"], 2.5)
+		return
+
+	# Vardiya bitisini baslat, kamerayi kilitle ve imleci gorunur yap
+	vardiya_bitti = true
+	if kamera_dugumu != null:
+		kamera_dugumu.kilitle(true)
+	if diyalog_paneli != null:
+		diyalog_paneli.visible = false
+	if gorevli_notu_paneli != null:
+		gorevli_notu_paneli.visible = false
+
+	# Kirmizi salter kolunu asagi indir
+	if salter_kolu != null:
+		var kol_anim := create_tween()
+		kol_anim.tween_property(salter_kolu, "rotation:x", deg_to_rad(45.0), 0.3)
+
+	# Ekrani 1 saniyede siyaha soldur
+	karartma_perdesi.color = Color(0.0, 0.0, 0.0, 0.0)
+	karartma_perdesi.visible = true
+	var karartma_anim := create_tween()
+	karartma_anim.tween_property(karartma_perdesi, "color:a", 1.0, 1.0)
+	await karartma_anim.finished
+
+	# Vardiya giderini (+300) borca ekle ve ozet ekranini ac
+	borc_degistir(300)
+	vardiya_ozeti_goster()
+
+
+func vardiya_ozeti_goster() -> void:
+	# Ozet satirlarini hazirla ve paneli goster
+	var odul: int = 1500 if karar == "polis" else 6000
+	var satirlar: Array[String] = [
+		METINLER["ozet_baslangic"] + borc_bicimlendir(baslangic_borcu),
+		METINLER["ozet_tazminat"] + borc_bicimlendir(tazminat_toplami),
+		METINLER["ozet_odul"] + borc_bicimlendir(odul),
+		METINLER["ozet_gider"],
+		METINLER["ozet_kalan"] + borc_bicimlendir(borc),
+	]
+	ozet_metni.text = "\n".join(satirlar)
+	vardiya_ozeti_paneli.visible = true
+
+
+func gazeteyi_goster() -> void:
+	# Ozet panelini kapat ve karara gore sabah gazetesini goster
+	vardiya_ozeti_paneli.visible = false
+	if karar == "polis":
+		gazete_manset.text = METINLER["gazete_polis_manset"]
+		gazete_altyazi.text = METINLER["gazete_polis_altyazi"]
+	else:
+		gazete_manset.text = METINLER["gazete_karaborsa_manset"]
+		gazete_altyazi.text = METINLER["gazete_karaborsa_altyazi"]
+	gazete_paneli.visible = true
+
+
+func oyunu_yeniden_baslat() -> void:
+	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (fare CAPTURED olarak baslar)
+	get_tree().reload_current_scene()
+
+
 func ziyaretciyi_gecikmeli_getir() -> void:
 	# 2 saniye bekle ve ilk ziyaretciyi pencere disinda goster
 	await get_tree().create_timer(2.0).timeout
@@ -760,8 +1076,8 @@ func sonuc_goster(mesaj: String) -> void:
 
 
 func _input(olay: InputEvent) -> void:
-	# Telefon karar paneli acikken klavye islemlerini engelle
-	if telefon_paneli_acik:
+	# Telefon karar paneli acikken veya vardiya bittiginde klavye islemlerini engelle
+	if telefon_paneli_acik or vardiya_bitti:
 		return
 
 	# [F] tusu sadece brosu incelerken UV fenerini acip kapatir
@@ -781,8 +1097,9 @@ func _input(olay: InputEvent) -> void:
 			# Sorgula: ziyaretcinin ikinci sozunu goster
 			diyalog_metni.text = METINLER["ziyaretci_ikinci_soz"]
 		elif olay.keycode == KEY_E:
-			# Esyayi ver: yanlis teslim, borc 500 artar
+			# Esyayi ver: yanlis teslim, tazminat ve borc 500 artar
 			karar_verildi = true
+			tazminat_toplami += 500
 			borc_degistir(500)
 			sonuc_goster(METINLER["yanlis_teslim"])
 		elif olay.keycode == KEY_R:
