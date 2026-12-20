@@ -5,6 +5,8 @@ signal inceleme_basladi
 signal inceleme_bitti
 signal telefon_tiklandi
 signal salter_tiklandi
+signal cekmece_tiklandi
+signal uv_feneri_tiklandi
 
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
@@ -168,7 +170,8 @@ func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
 	if sonuc.is_empty():
 		return null
 	var hedef = sonuc.get("collider")
-	if hedef is Node3D and hedef.is_in_group("etkilesim"):
+	# Pencere modunda cekmece ve UV feneri tiklanamasin
+	if hedef is Node3D and hedef.is_in_group("etkilesim") and not hedef.is_in_group("cekmece") and not hedef.is_in_group("uv_feneri"):
 		return hedef
 	return null
 
@@ -322,11 +325,15 @@ func _input(olay: InputEvent) -> void:
 		if isin != null and isin.is_colliding():
 			var hedef := isin.get_collider()
 			if hedef is Node3D and hedef.is_in_group("etkilesim"):
-				# Telefon veya salter ise 3D inceleme yerine ilgili sinyali yay
+				# Telefon, salter, cekmece veya UV feneri ise inceleme yerine ilgili sinyali yay
 				if hedef.is_in_group("telefon"):
 					telefon_tiklandi.emit()
 				elif hedef.is_in_group("salter"):
 					salter_tiklandi.emit()
+				elif hedef.is_in_group("cekmece"):
+					cekmece_tiklandi.emit()
+				elif hedef.is_in_group("uv_feneri"):
+					uv_feneri_tiklandi.emit()
 				else:
 					inceleme_baslat(hedef)
 				return

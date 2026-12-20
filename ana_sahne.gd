@@ -19,7 +19,9 @@ const METINLER: Dictionary = {
 	"sonuc_baslik": "Sonuç",
 	"yanlis_teslim": "Yanlış kişiye verdin. Tazminat: 500.",
 	"dogru_red": "Doğru karar. Dolandırıcı gitti.",
-	"bros_notu": "Görevli: Bunu müzenin yanındaki rayda buldum.",
+	"bros_notu": "Görevli: Bunu müzenin yanındaki rayda buldum. UV feneri sol çekmecede.",
+	"uv_feneri_alindi": "UV feneri aldın.",
+	"uv_feneri_yok": "UV feneri yok. Masanın çekmecesine bak.",
 	"muze_muhru": "MÜZE MÜHRÜ",
 	"telefon_bos": "Şimdilik aranacak kimse yok.",
 	"telefon_baslik": "Telefon",
@@ -57,6 +59,11 @@ var ilk_inceleme_yapildi: bool = false
 var karar_verildi: bool = false
 var bros_masada: bool = false
 var uv_acik: bool = false
+var uv_fener_alindi: bool = false
+var cekmece_acik: bool = false
+var cekmece_harekette: bool = false
+var cekmece_kapali_z: float = -0.90
+var cekmece_acik_z: float = -0.54
 var muhur_goruldu: bool = false
 var karar: String = ""
 var telefon_paneli_acik: bool = false
@@ -88,6 +95,9 @@ var telefon_karar_paneli: PanelContainer
 var telefon_buton_kutusu: HBoxContainer
 var telefon_sonuc_yazisi: Label
 var salter_kolu: Node3D
+var cekmece_dugumu: StaticBody3D
+var uv_feneri_dugumu: StaticBody3D
+var uv_feneri_carpismasi: CollisionShape3D
 var karartma_perdesi: ColorRect
 var vardiya_ozeti_paneli: PanelContainer
 var ozet_metni: Label
@@ -108,6 +118,7 @@ func _ready() -> void:
 	bros_kur()
 	telefon_kur()
 	salter_kur()
+	cekmece_kur()
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
@@ -402,6 +413,110 @@ func salter_kur() -> void:
 	salter_kolu.add_child(kol_tutamac)
 
 	add_child(salter)
+
+
+func cekmece_kur() -> void:
+	# Masanin sol on yuzunde koyu ahsap acilir cekmece
+	cekmece_dugumu = StaticBody3D.new()
+	cekmece_dugumu.name = "CekmeceNesnesi"
+	cekmece_dugumu.position = Vector3(-0.58, 0.61, cekmece_kapali_z)
+	# Etkilesim ve cekmece gruplarina ekle
+	cekmece_dugumu.add_to_group("etkilesim")
+	cekmece_dugumu.add_to_group("cekmece")
+
+	# Koyu ahsap ve pirinc tutamak malzemeleri
+	var ahsap_malzeme := StandardMaterial3D.new()
+	ahsap_malzeme.albedo_color = Color(0.24, 0.15, 0.09)
+	var tutamak_malzeme := StandardMaterial3D.new()
+	tutamak_malzeme.albedo_color = Color(0.65, 0.55, 0.30)
+
+	# Cekmece parcalari icin kisa yardimci dizi: [ad, boyut, konum, malzeme]
+	var parcalar: Array = [
+		["CekmeceTaban", Vector3(0.54, 0.02, 0.50), Vector3(0.0, -0.07, 0.0), ahsap_malzeme],
+		["CekmeceOn", Vector3(0.54, 0.16, 0.025), Vector3(0.0, 0.0, 0.24), ahsap_malzeme],
+		["CekmeceArka", Vector3(0.54, 0.16, 0.02), Vector3(0.0, 0.0, -0.24), ahsap_malzeme],
+		["CekmeceSol", Vector3(0.02, 0.16, 0.50), Vector3(-0.26, 0.0, 0.0), ahsap_malzeme],
+		["CekmeceSag", Vector3(0.02, 0.16, 0.50), Vector3(0.26, 0.0, 0.0), ahsap_malzeme],
+		["CekmeceTutamak", Vector3(0.14, 0.025, 0.03), Vector3(0.0, 0.01, 0.265), tutamak_malzeme],
+	]
+	for veri in parcalar:
+		var parca := MeshInstance3D.new()
+		parca.name = veri[0]
+		var kutu := BoxMesh.new()
+		kutu.size = veri[1]
+		parca.mesh = kutu
+		parca.material_override = veri[3]
+		parca.position = veri[2]
+		cekmece_dugumu.add_child(parca)
+
+	# On yuz carpismasi (ust kisim acik kalir ki fener rahat hedeflensin)
+	var on_carpisma := CollisionShape3D.new()
+	on_carpisma.name = "CekmeceOnCarpisma"
+	var on_sekil := BoxShape3D.new()
+	on_sekil.size = Vector3(0.56, 0.18, 0.08)
+	on_carpisma.shape = on_sekil
+	on_carpisma.position = Vector3(0.0, 0.0, 0.25)
+	cekmece_dugumu.add_child(on_carpisma)
+
+	# Taban carpismasi
+	var taban_carpisma := CollisionShape3D.new()
+	taban_carpisma.name = "CekmeceTabanCarpisma"
+	var taban_sekil := BoxShape3D.new()
+	taban_sekil.size = Vector3(0.54, 0.03, 0.50)
+	taban_carpisma.shape = taban_sekil
+	taban_carpisma.position = Vector3(0.0, -0.07, 0.0)
+	cekmece_dugumu.add_child(taban_carpisma)
+
+	# Cekmece icindeki kucuk UV feneri nesnesi
+	uv_feneri_dugumu = StaticBody3D.new()
+	uv_feneri_dugumu.name = "UvFeneriNesnesi"
+	uv_feneri_dugumu.position = Vector3(0.0, -0.02, 0.10)
+	uv_feneri_dugumu.add_to_group("etkilesim")
+	uv_feneri_dugumu.add_to_group("uv_feneri")
+
+	# Fener carpismasi (sadece cekmece acikken ve alinmamisken etkin)
+	uv_feneri_carpismasi = CollisionShape3D.new()
+	uv_feneri_carpismasi.name = "FenerCarpisma"
+	var fener_sekil := BoxShape3D.new()
+	fener_sekil.size = Vector3(0.20, 0.08, 0.08)
+	uv_feneri_carpismasi.shape = fener_sekil
+	uv_feneri_carpismasi.disabled = true
+	uv_feneri_dugumu.add_child(uv_feneri_carpismasi)
+
+	# Fener govdesi (koyu mor-mavi kucuk silindir)
+	var fener_govde := MeshInstance3D.new()
+	fener_govde.name = "FenerGovdesi"
+	var govde_silindir := CylinderMesh.new()
+	govde_silindir.top_radius = 0.024
+	govde_silindir.bottom_radius = 0.024
+	govde_silindir.height = 0.16
+	fener_govde.mesh = govde_silindir
+	var govde_malzeme := StandardMaterial3D.new()
+	govde_malzeme.albedo_color = Color(0.16, 0.10, 0.30)
+	govde_malzeme.emission_enabled = true
+	govde_malzeme.emission = Color(0.04, 0.02, 0.08)
+	fener_govde.material_override = govde_malzeme
+	fener_govde.rotation = Vector3(0.0, 0.0, PI / 2.0)
+	uv_feneri_dugumu.add_child(fener_govde)
+
+	# Fener ucu (parlak kucuk mor isik noktasi)
+	var fener_ucu := MeshInstance3D.new()
+	fener_ucu.name = "FenerUcu"
+	var uc_kure := SphereMesh.new()
+	uc_kure.radius = 0.022
+	uc_kure.height = 0.044
+	fener_ucu.mesh = uc_kure
+	var uc_malzeme := StandardMaterial3D.new()
+	uc_malzeme.albedo_color = Color(0.75, 0.30, 1.0)
+	uc_malzeme.emission_enabled = true
+	uc_malzeme.emission = Color(0.75, 0.30, 1.0)
+	uc_malzeme.emission_energy_multiplier = 2.0
+	fener_ucu.material_override = uc_malzeme
+	fener_ucu.position = Vector3(0.082, 0.0, 0.0)
+	uv_feneri_dugumu.add_child(fener_ucu)
+
+	cekmece_dugumu.add_child(uv_feneri_dugumu)
+	add_child(cekmece_dugumu)
 
 
 func ziyaretci_kur() -> void:
@@ -1067,6 +1182,8 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera.inceleme_bitti.connect(inceleme_bitince)
 	kamera.telefon_tiklandi.connect(telefon_tiklaninca)
 	kamera.salter_tiklandi.connect(salter_tiklaninca)
+	kamera.cekmece_tiklandi.connect(cekmece_tiklaninca)
+	kamera.uv_feneri_tiklandi.connect(uv_feneri_tiklaninca)
 	kamera_dugumu = kamera
 	add_child(kamera)
 
@@ -1239,6 +1356,43 @@ func salter_tiklaninca() -> void:
 	vardiya_ozeti_goster()
 
 
+func cekmece_tiklaninca() -> void:
+	# Ziyaretci varken, pencere modundayken veya hareket halindeyken cekmece calismasin
+	if ziyaretci_aktif or cekmece_harekette or telefon_paneli_acik or vardiya_bitti:
+		return
+	if kamera_dugumu != null and kamera_dugumu.pencere_modu:
+		return
+
+	# Hareketi baslat ve kapanirken fener carpismasini hemen kapat
+	cekmece_harekette = true
+	if cekmece_acik and uv_feneri_carpismasi != null:
+		uv_feneri_carpismasi.disabled = true
+
+	# 0.5 saniyede disari veya iceri kaydir
+	var hedef_z: float = cekmece_kapali_z if cekmece_acik else cekmece_acik_z
+	var anim := create_tween()
+	anim.set_trans(Tween.TRANS_SINE)
+	anim.set_ease(Tween.EASE_IN_OUT)
+	anim.tween_property(cekmece_dugumu, "position:z", hedef_z, 0.5)
+	await anim.finished
+
+	cekmece_acik = not cekmece_acik
+	cekmece_harekette = false
+	# Cekmece acildiysa ve fener alinmadiysa tiklanabilir yap
+	if cekmece_acik and not uv_fener_alindi and uv_feneri_carpismasi != null:
+		uv_feneri_carpismasi.disabled = false
+
+
+func uv_feneri_tiklaninca() -> void:
+	# Fener sadece cekmece acikken, alinmamisken ve serbest modda alinabilir
+	if not cekmece_acik or cekmece_harekette or uv_fener_alindi or ziyaretci_aktif:
+		return
+	uv_fener_alindi = true
+	uv_feneri_dugumu.visible = false
+	uv_feneri_carpismasi.disabled = true
+	ust_not_goster(METINLER["uv_feneri_alindi"], 2.0)
+
+
 func vardiya_ozeti_goster() -> void:
 	# Ozet satirlarini hazirla ve paneli goster
 	var odul: int = 1500 if karar == "polis" else 6000
@@ -1374,8 +1528,11 @@ func _input(olay: InputEvent) -> void:
 	if not oyun_basladi or telefon_paneli_acik or vardiya_bitti:
 		return
 
-	# [F] tusu sadece brosu incelerken UV fenerini acip kapatir
+	# [F] tusu sadece brosu incelerken ve UV feneri alindiysa UV'yi acip kapatir
 	if olay is InputEventKey and olay.pressed and not olay.echo and olay.keycode == KEY_F:
 		if kamera_dugumu != null and kamera_dugumu.inceleme_modu and kamera_dugumu.incelenen_nesne == bros_dugumu:
-			uv_ayarla(not uv_acik)
+			if uv_fener_alindi:
+				uv_ayarla(not uv_acik)
+			else:
+				ust_not_goster(METINLER["uv_feneri_yok"], 2.5)
 		return
