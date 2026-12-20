@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://ana_sahne.gd" id="1_ana"]
 
@@ -57,24 +57,6 @@ size = Vector3(2.2, 0.08, 0.9)
 [sub_resource type="BoxMesh" id="BoxMesh_masa_ayak"]
 material = SubResource("StandardMaterial3D_ahsap")
 size = Vector3(0.08, 0.71, 0.08)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal"]
-albedo_color = Color(0.15, 0.15, 0.16, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_lamba_taban"]
-material = SubResource("StandardMaterial3D_metal")
-size = Vector3(0.22, 0.04, 0.22)
-
-[sub_resource type="BoxMesh" id="BoxMesh_lamba_govde"]
-material = SubResource("StandardMaterial3D_metal")
-size = Vector3(0.04, 0.42, 0.04)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_baslik"]
-albedo_color = Color(0.25, 0.32, 0.22, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_lamba_baslik"]
-material = SubResource("StandardMaterial3D_baslik")
-size = Vector3(0.22, 0.12, 0.22)
 
 [node name="AnaSahne" type="Node3D"]
 script = ExtResource("1_ana")
@@ -141,18 +123,6 @@ mesh = SubResource("BoxMesh_masa_ayak")
 
 [node name="Lamba" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.79, -1.25)
-
-[node name="LambaTabani" type="MeshInstance3D" parent="Lamba"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
-mesh = SubResource("BoxMesh_lamba_taban")
-
-[node name="LambaGovdesi" type="MeshInstance3D" parent="Lamba"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
-mesh = SubResource("BoxMesh_lamba_govde")
-
-[node name="LambaBasligi" type="MeshInstance3D" parent="Lamba"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.47, 0.03)
-mesh = SubResource("BoxMesh_lamba_baslik")
 
 [node name="MasaLambasiIsigi" type="SpotLight3D" parent="Lamba"]
 transform = Transform3D(-0.27881, 0.514839, -0.810683, 0, 0.844156, 0.536097, 0.960346, 0.149469, -0.235359, 0.13, 0.41, 0.07)

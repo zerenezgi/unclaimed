@@ -7,6 +7,10 @@ const KameraKontrol = preload("res://kamera_kontrol.gd")
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
 
+# Masa lambasi modeli olcek carpani (1.0 = otomatik 0.5 birim yukseklik) ve masa konumu
+const lamba_olcek: float = 1.0
+const lamba_konum: Vector3 = Vector3(-0.75, 0.79, -1.25)
+
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
 	"gorevli_notu": "Görevli: Bunu 2. peronda buldum.",
@@ -117,6 +121,7 @@ func _ready() -> void:
 	# Oda, masa ve lamba ana_sahne.tscn icinde node olarak tanimlidir
 	# Kalan sahne parcalarini sirayla olustur
 	ortam_kur()
+	lamba_modeli_kur()
 	uv_isigi_kur()
 	sesleri_kur()
 	etkilesim_kubu_kur()
@@ -157,6 +162,87 @@ func ortam_kur() -> void:
 	add_child(dunya_ortami)
 
 
+func lamba_modeli_kur() -> void:
+	# Sahnede bulunan Lamba dugumunu al ve konumunu sabitten uygula
+	var lamba_dugumu: Node3D = get_node_or_null("Lamba") as Node3D
+	if lamba_dugumu == null:
+		return
+	lamba_dugumu.position = lamba_konum
+
+	# Gercek masa lambasi GLB modelini yukle ve olustur
+	var lamba_sahnesi: PackedScene = load("res://modeller/masalambasi.glb")
+	if lamba_sahnesi == null:
+		return
+	var model: Node3D = lamba_sahnesi.instantiate() as Node3D
+	if model == null:
+		return
+	model.name = "LambaModeli"
+	lamba_dugumu.add_child(model)
+
+	# Modelin AABB'sini hesaplayip yuksekligini yaklasik 0.5 birime olcekle
+	var aabb := model_aabb_hesapla(model, Transform3D.IDENTITY)
+	if aabb.size.y > 0.0001:
+		var otomatik_olcek: float = 0.5 / aabb.size.y
+		var son_olcek: float = otomatik_olcek * lamba_olcek
+		model.scale = Vector3.ONE * son_olcek
+		# Modeli X/Z ekseninde ortala ve tabanini masa yuzeyine (y = 0) oturt
+		var merkez := aabb.get_center()
+		model.position = Vector3(-merkez.x * son_olcek, -aabb.position.y * son_olcek, -merkez.z * son_olcek)
+
+	# Model malzemesini sicak sari masa lambasi atmosferine gore yumusakca duzelt
+	lamba_malzemesini_ayarla(model)
+
+	# SpotLight3D'yi abajurun ic altina hizala ve masanin ortasina cevir (renk/aci/enerji ayni)
+	var isik: SpotLight3D = lamba_dugumu.get_node_or_null("MasaLambasiIsigi") as SpotLight3D
+	if isik != null:
+		isik.position = Vector3(0.05, 0.36, 0.04)
+		isik.look_at(Vector3(0.0, 0.79, -1.0), Vector3.UP)
+
+
+func model_aabb_hesapla(dugum: Node, donusum: Transform3D) -> AABB:
+	# Model icindeki tum MeshInstance3D'lerin birlesik yerel AABB sinirini hesapla
+	var birlesik := AABB()
+	var ilk_parca: bool = true
+	for cocuk in dugum.get_children():
+		var alt_donusum := donusum
+		if cocuk is Node3D:
+			alt_donusum = donusum * cocuk.transform
+		if cocuk is MeshInstance3D and cocuk.mesh != null:
+			var parca_aabb: AABB = alt_donusum * cocuk.mesh.get_aabb()
+			if ilk_parca:
+				birlesik = parca_aabb
+				ilk_parca = false
+			else:
+				birlesik = birlesik.merge(parca_aabb)
+		var alt_aabb := model_aabb_hesapla(cocuk, alt_donusum)
+		if alt_aabb.size != Vector3.ZERO:
+			if ilk_parca:
+				birlesik = alt_aabb
+				ilk_parca = false
+			else:
+				birlesik = birlesik.merge(alt_aabb)
+	return birlesik
+
+
+func lamba_malzemesini_ayarla(dugum: Node) -> void:
+	# Lamba govdesi isigin onunu kesmesin ve sicak sari hafif parlasin
+	for cocuk in dugum.get_children():
+		if cocuk is MeshInstance3D:
+			cocuk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if cocuk.mesh != null:
+				for i in range(cocuk.mesh.get_surface_count()):
+					var mevcut_malzeme: Material = cocuk.get_active_material(i)
+					if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
+						var yeni_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
+						if yeni_malzeme != null:
+							yeni_malzeme.roughness = clampf(yeni_malzeme.roughness, 0.35, 0.85)
+							yeni_malzeme.emission_enabled = true
+							yeni_malzeme.emission = Color(1.0, 0.78, 0.38)
+							yeni_malzeme.emission_energy_multiplier = 0.22
+							cocuk.set_surface_override_material(i, yeni_malzeme)
+		lamba_malzemesini_ayarla(cocuk)
+
+
 func uv_isigi_kur() -> void:
 	# Inceleme modunda fareyi takip eden kucuk mor UV OmniLight3D isigi
 	uv_isigi = OmniLight3D.new()
@@ -170,7 +256,7 @@ func uv_isigi_kur() -> void:
 
 func sesleri_kur() -> void:
 	# Yeniden baslatmada seslerin ust uste binmemesi icin kokte tek bir SesYoneticisi tut
-	var mevcut_ses := get_tree().root.get_node_or_null("SesYoneticisi")
+	var mevcut_ses: Node = get_tree().root.get_node_or_null("SesYoneticisi")
 	if mevcut_ses != null:
 		return
 
@@ -1417,7 +1503,7 @@ func _physics_process(_delta: float) -> void:
 	var baslangic := kamera_dugumu.project_ray_origin(fare_konumu)
 	var yon := kamera_dugumu.project_ray_normal(fare_konumu)
 	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 2.0)
-	var sonuc := get_world_3d().direct_space_state.intersect_ray(sorgu)
+	var sonuc: Dictionary = get_world_3d().direct_space_state.intersect_ray(sorgu)
 
 	if not sonuc.is_empty() and sonuc.get("collider") == kamera_dugumu.incelenen_nesne:
 		var carpisma_noktasi: Vector3 = sonuc["position"]

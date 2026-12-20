@@ -167,7 +167,7 @@ func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
 	var baslangic := project_ray_origin(fare_konumu)
 	var yon := project_ray_normal(fare_konumu)
 	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 6.0)
-	var sonuc := get_world_3d().direct_space_state.intersect_ray(sorgu)
+	var sonuc: Dictionary = get_world_3d().direct_space_state.intersect_ray(sorgu)
 	if sonuc.is_empty():
 		return null
 	var hedef = sonuc.get("collider")
@@ -302,7 +302,7 @@ func _input(olay: InputEvent) -> void:
 			return
 		# Sol tik ile fare altindaki etkilesimli nesneye tikla
 		if olay is InputEventMouseButton and olay.pressed and olay.button_index == MOUSE_BUTTON_LEFT:
-			var hedef := fareyle_nesne_bul(olay.position)
+			var hedef: Node3D = fareyle_nesne_bul(olay.position)
 			if hedef != null:
 				if hedef.is_in_group("telefon"):
 					telefon_tiklandi.emit()
@@ -324,7 +324,7 @@ func _input(olay: InputEvent) -> void:
 			imlec_ayarla(true)
 			return
 		if isin != null and isin.is_colliding():
-			var hedef := isin.get_collider()
+			var hedef: Object = isin.get_collider()
 			if hedef is Node3D and hedef.is_in_group("etkilesim"):
 				# Telefon, salter, cekmece veya UV feneri ise inceleme yerine ilgili sinyali yay
 				if hedef.is_in_group("telefon"):
@@ -358,7 +358,7 @@ func _physics_process(_delta: float) -> void:
 
 	# Isin bir nesneye carpiyor mu kontrol et
 	if isin.is_colliding():
-		var hedef := isin.get_collider()
+		var hedef: Object = isin.get_collider()
 		# Carpan nesne "etkilesim" grubundaysa crosshair rengini degistir
 		if hedef != null and hedef.is_in_group("etkilesim"):
 			crosshair.color = etkilesim_renk
