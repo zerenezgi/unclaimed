@@ -51,6 +51,7 @@ var isin: RayCast3D
 var crosshair: ColorRect
 var inceleme_arayuzu: Control
 var kapat_butonu: Button
+var uv_slotu: Button
 
 
 func _ready() -> void:
@@ -273,8 +274,8 @@ func _input(olay: InputEvent) -> void:
 	if inceleme_modu:
 		# Sol tik basili tutuldugunda surukleme durumunu guncelle
 		if olay is InputEventMouseButton and olay.button_index == MOUSE_BUTTON_LEFT:
-			# Kapatma butonuna tiklandiysa nesne suruklemeyi baslatma
-			if olay.pressed and kapat_butonu != null and kapat_butonu.visible and kapat_butonu.get_global_rect().has_point(olay.position):
+			# Kapatma butonuna veya UV slotuna tiklandiysa nesne suruklemeyi baslatma
+			if olay.pressed and ((kapat_butonu != null and kapat_butonu.visible and kapat_butonu.get_global_rect().has_point(olay.position)) or (uv_slotu != null and uv_slotu.visible and uv_slotu.get_global_rect().has_point(olay.position))):
 				return
 			surukleniyor = olay.pressed
 			return

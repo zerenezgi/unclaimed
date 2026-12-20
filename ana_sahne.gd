@@ -21,7 +21,7 @@ const METINLER: Dictionary = {
 	"dogru_red": "Doğru karar. Dolandırıcı gitti.",
 	"bros_notu": "Görevli: Bunu müzenin yanındaki rayda buldum. UV feneri sol çekmecede.",
 	"uv_feneri_alindi": "UV feneri aldın.",
-	"uv_feneri_yok": "UV feneri yok. Masanın çekmecesine bak.",
+	"uv_slot_etiket": "UV",
 	"muze_muhru": "MÜZE MÜHRÜ",
 	"telefon_bos": "Şimdilik aranacak kimse yok.",
 	"telefon_baslik": "Telefon",
@@ -70,14 +70,18 @@ var telefon_paneli_acik: bool = false
 var vardiya_bitti: bool = false
 var ust_not_sayaci: int = 0
 
-# Normal ve UV isigi ortam renk degerleri
+# Normal ortam ve UV isik ayarlari
+const dolgu_isik_normal: float = 1.6
+const dolgu_isik_uv_orani: float = 0.30
+const uv_mesafe_siniri: float = 0.12
 var normal_ortam_rengi: Color = Color(0.09, 0.12, 0.22)
 var normal_ortam_enerjisi: float = 0.35
-var uv_ortam_rengi: Color = Color(0.45, 0.18, 0.78)
-var uv_ortam_enerjisi: float = 0.65
 
 # Sahne ve arayuz referanslari
 var ortam_kaynagi: Environment
+var uv_isigi: OmniLight3D
+var uv_slotu: Button
+var uv_halkasi: Panel
 var bros_dugumu: StaticBody3D
 var bros_carpismasi: CollisionShape3D
 var muze_muhru_yazisi: Label3D
@@ -113,6 +117,7 @@ func _ready() -> void:
 	# Oda, masa ve lamba ana_sahne.tscn icinde node olarak tanimlidir
 	# Kalan sahne parcalarini sirayla olustur
 	ortam_kur()
+	uv_isigi_kur()
 	sesleri_kur()
 	etkilesim_kubu_kur()
 	bros_kur()
@@ -150,6 +155,17 @@ func ortam_kur() -> void:
 	ortam_kaynagi = ortam
 	dunya_ortami.environment = ortam
 	add_child(dunya_ortami)
+
+
+func uv_isigi_kur() -> void:
+	# Inceleme modunda fareyi takip eden kucuk mor UV OmniLight3D isigi
+	uv_isigi = OmniLight3D.new()
+	uv_isigi.name = "UvFareIsigi"
+	uv_isigi.light_color = Color(0.68, 0.25, 1.0)
+	uv_isigi.light_energy = 1.4
+	uv_isigi.omni_range = 0.26
+	uv_isigi.visible = false
+	add_child(uv_isigi)
 
 
 func sesleri_kur() -> void:
@@ -275,21 +291,21 @@ func bros_kur() -> void:
 	gorunum.material_override = pirinc_malzeme
 	bros_dugumu.add_child(gorunum)
 
-	# Arka (-Y) yuzde yalnizca UV acikken parlayan gizli "MUZE MUHRU" yazisi
+	# Arka (-Y) yuzde yalnizca UV isigi yaklastiginda parlayan buyuk, kalin "MUZE MUHRU" yazisi
 	muze_muhru_yazisi = Label3D.new()
 	muze_muhru_yazisi.name = "MuzeMuhruYazisi"
 	muze_muhru_yazisi.text = METINLER["muze_muhru"]
 	var yazi_tipi := SystemFont.new()
 	yazi_tipi.font_weight = 900
 	muze_muhru_yazisi.font = yazi_tipi
-	muze_muhru_yazisi.font_size = 48
-	muze_muhru_yazisi.pixel_size = 0.00042
+	muze_muhru_yazisi.font_size = 64
+	muze_muhru_yazisi.pixel_size = 0.00052
 	muze_muhru_yazisi.autowrap_mode = TextServer.AUTOWRAP_WORD
-	muze_muhru_yazisi.width = 220.0
-	# Mor/mavi parlak UV rengi ve yuksek kontrastli koyu dis cizgi
-	muze_muhru_yazisi.modulate = Color(0.75, 0.38, 1.0, 1.0)
-	muze_muhru_yazisi.outline_modulate = Color(0.18, 0.04, 0.45, 1.0)
-	muze_muhru_yazisi.outline_size = 16
+	muze_muhru_yazisi.width = 230.0
+	# Parlak beyazimsi mor UV rengi ve yuksek kontrastli koyu mor dis cizgi (basta gorunmez)
+	muze_muhru_yazisi.modulate = Color(0.92, 0.75, 1.0, 0.0)
+	muze_muhru_yazisi.outline_modulate = Color(0.32, 0.05, 0.65, 0.0)
+	muze_muhru_yazisi.outline_size = 20
 	muze_muhru_yazisi.shaded = false
 	muze_muhru_yazisi.double_sided = false
 	muze_muhru_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -600,6 +616,23 @@ func panel_stili_olustur(ic_bosluk_x: float, ic_bosluk_y: float) -> StyleBoxFlat
 	return stil
 
 
+func uv_slot_stili_olustur(secili: bool) -> StyleBoxFlat:
+	# UV slotu icin secili/secili degil yuvarlak koseli koyu yari saydam stil
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = Color(0.18, 0.10, 0.28, 0.90) if secili else Color(0.10, 0.10, 0.14, 0.82)
+	stil.corner_radius_top_left = 10
+	stil.corner_radius_top_right = 10
+	stil.corner_radius_bottom_left = 10
+	stil.corner_radius_bottom_right = 10
+	var kenar_kalinligi: int = 3 if secili else 2
+	stil.border_width_left = kenar_kalinligi
+	stil.border_width_top = kenar_kalinligi
+	stil.border_width_right = kenar_kalinligi
+	stil.border_width_bottom = kenar_kalinligi
+	stil.border_color = Color(0.75, 0.32, 1.0, 1.0) if secili else Color(1.0, 1.0, 1.0, 0.28)
+	return stil
+
+
 func buton_stili_olustur(arka_renk: Color) -> StyleBoxFlat:
 	# Kapatma butonu icin koyu gri yari saydam cerceveli stil olustur
 	var stil := StyleBoxFlat.new()
@@ -688,6 +721,88 @@ func arayuz_kur() -> Dictionary:
 	kapat_butonu.add_theme_color_override("font_pressed_color", Color(0.9, 0.9, 0.9, 1.0))
 	kapat_butonu.add_theme_font_size_override("font_size", 22)
 	inceleme_paneli.add_child(kapat_butonu)
+
+	# Inceleme modunda alt ortada 64x64 UV slotu (fener alininca gorunur)
+	uv_slotu = Button.new()
+	uv_slotu.name = "UvSlotu"
+	uv_slotu.text = ""
+	uv_slotu.focus_mode = Control.FOCUS_NONE
+	uv_slotu.anchor_left = 0.5
+	uv_slotu.anchor_top = 1.0
+	uv_slotu.anchor_right = 0.5
+	uv_slotu.anchor_bottom = 1.0
+	uv_slotu.offset_left = -32.0
+	uv_slotu.offset_top = -84.0
+	uv_slotu.offset_right = 32.0
+	uv_slotu.offset_bottom = -20.0
+	uv_slotu.visible = false
+	var bos_stil := uv_slot_stili_olustur(false)
+	uv_slotu.add_theme_stylebox_override("normal", bos_stil)
+	uv_slotu.add_theme_stylebox_override("hover", bos_stil)
+	uv_slotu.add_theme_stylebox_override("pressed", bos_stil)
+	uv_slotu.pressed.connect(uv_slotu_tiklandi)
+	inceleme_paneli.add_child(uv_slotu)
+
+	# UV slotunun icinde mor fener simgesi ve "UV" yazisi
+	var slot_icerik := VBoxContainer.new()
+	slot_icerik.name = "UvSlotIcerik"
+	slot_icerik.set_anchors_preset(Control.PRESET_FULL_RECT)
+	slot_icerik.alignment = BoxContainer.ALIGNMENT_CENTER
+	slot_icerik.add_theme_constant_override("separation", 3)
+	slot_icerik.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	uv_slotu.add_child(slot_icerik)
+
+	# Kucuk mor fener simgesi (govde + parlak uc)
+	var simge_kutu := HBoxContainer.new()
+	simge_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
+	simge_kutu.add_theme_constant_override("separation", 2)
+	simge_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_icerik.add_child(simge_kutu)
+
+	var simge_govde := ColorRect.new()
+	simge_govde.custom_minimum_size = Vector2(18.0, 8.0)
+	simge_govde.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	simge_govde.color = Color(0.55, 0.25, 0.85, 1.0)
+	simge_govde.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	simge_kutu.add_child(simge_govde)
+
+	var simge_uc := ColorRect.new()
+	simge_uc.custom_minimum_size = Vector2(5.0, 10.0)
+	simge_uc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	simge_uc.color = Color(0.85, 0.55, 1.0, 1.0)
+	simge_uc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	simge_kutu.add_child(simge_uc)
+
+	# Slot altindaki "UV" yazisi
+	var slot_etiket := Label.new()
+	slot_etiket.name = "UvSlotEtiket"
+	slot_etiket.text = METINLER["uv_slot_etiket"]
+	slot_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot_etiket.add_theme_color_override("font_color", Color(0.95, 0.90, 1.0, 1.0))
+	slot_etiket.add_theme_font_size_override("font_size", 14)
+	slot_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_icerik.add_child(slot_etiket)
+
+	# UV seciliyken fare etrafina cizilen ince mor halka
+	uv_halkasi = Panel.new()
+	uv_halkasi.name = "UvHalkasi"
+	uv_halkasi.custom_minimum_size = Vector2(44.0, 44.0)
+	uv_halkasi.size = Vector2(44.0, 44.0)
+	uv_halkasi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	uv_halkasi.visible = false
+	var halka_stili := StyleBoxFlat.new()
+	halka_stili.bg_color = Color(0.65, 0.25, 1.0, 0.08)
+	halka_stili.border_width_left = 2
+	halka_stili.border_width_top = 2
+	halka_stili.border_width_right = 2
+	halka_stili.border_width_bottom = 2
+	halka_stili.border_color = Color(0.78, 0.38, 1.0, 0.90)
+	halka_stili.corner_radius_top_left = 22
+	halka_stili.corner_radius_top_right = 22
+	halka_stili.corner_radius_bottom_left = 22
+	halka_stili.corner_radius_bottom_right = 22
+	uv_halkasi.add_theme_stylebox_override("panel", halka_stili)
+	inceleme_paneli.add_child(uv_halkasi)
 
 	# Sol ust kosedeki borc sayaci paneli (oyun baslayinca gorunur)
 	borc_paneli = PanelContainer.new()
@@ -1164,6 +1279,7 @@ func arayuz_kur() -> Dictionary:
 		"crosshair": nisan,
 		"inceleme_arayuzu": inceleme_paneli,
 		"kapat_butonu": kapat_butonu,
+		"uv_slotu": uv_slotu,
 	}
 
 
@@ -1176,6 +1292,7 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera.crosshair = arayuz["crosshair"]
 	kamera.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
 	kamera.kapat_butonu = arayuz["kapat_butonu"]
+	kamera.uv_slotu = arayuz["uv_slotu"]
 	kamera.diyalog_paneli = diyalog_paneli
 	# Inceleme modu, telefon ve salter sinyallerini bagla, kamera referansini sakla
 	kamera.inceleme_basladi.connect(inceleme_baslayinca)
@@ -1232,12 +1349,17 @@ func inceleme_baslayinca() -> void:
 	# Inceleme modundayken diyalog panelini gizle
 	if diyalog_paneli != null:
 		diyalog_paneli.visible = false
+	# Fener alindiysa UV slotunu goster, her giriste UV kapali baslasin
+	if uv_slotu != null:
+		uv_slotu.visible = uv_fener_alindi
+	uv_ayarla(false)
 
 
 func inceleme_bitince() -> void:
-	# Inceleme kapanirken UV aciksa kapat ve isigi normale dondur
-	if uv_acik:
-		uv_ayarla(false)
+	# Inceleme kapanirken UV'yi kapat, slotu gizle ve dolgu isigini normale dondur
+	uv_ayarla(false)
+	if uv_slotu != null:
+		uv_slotu.visible = false
 	# Ziyaretci hala buradaysa diyalog panelini geri goster ve pencere moduna gec
 	if ziyaretci_aktif:
 		if diyalog_paneli != null:
@@ -1250,18 +1372,83 @@ func inceleme_bitince() -> void:
 		ziyaretciyi_gecikmeli_getir()
 
 
+func uv_slotu_tiklandi() -> void:
+	# Sadece fener alinmissa ve inceleme modundayken UV secimini degistir
+	if not uv_fener_alindi or kamera_dugumu == null or not kamera_dugumu.inceleme_modu:
+		return
+	uv_ayarla(not uv_acik)
+
+
 func uv_ayarla(acik: bool) -> void:
-	# UV feneri durumunu, gizli muhru ve ortam isigini guncelle
+	# UV slotunun gorunumunu, halkayi ve dolgu isigi parlakligini guncelle
 	uv_acik = acik
-	if muze_muhru_yazisi != null:
-		muze_muhru_yazisi.visible = acik
-	if acik:
-		muhur_goruldu = true
-	if ortam_kaynagi != null:
-		ortam_kaynagi.ambient_light_color = uv_ortam_rengi if acik else normal_ortam_rengi
-		ortam_kaynagi.ambient_light_energy = uv_ortam_enerjisi if acik else normal_ortam_enerjisi
+	if uv_slotu != null:
+		var stil := uv_slot_stili_olustur(acik)
+		uv_slotu.add_theme_stylebox_override("normal", stil)
+		uv_slotu.add_theme_stylebox_override("hover", stil)
+		uv_slotu.add_theme_stylebox_override("pressed", stil)
+	if uv_halkasi != null:
+		uv_halkasi.visible = acik
 	if kamera_dugumu != null and kamera_dugumu.inceleme_isigi != null:
-		kamera_dugumu.inceleme_isigi.light_color = Color(0.72, 0.52, 1.0) if acik else Color(1.0, 0.96, 0.90)
+		kamera_dugumu.inceleme_isigi.light_energy = dolgu_isik_normal * dolgu_isik_uv_orani if acik else dolgu_isik_normal
+		kamera_dugumu.inceleme_isigi.light_color = Color(1.0, 0.96, 0.90)
+	if not acik:
+		if uv_isigi != null:
+			uv_isigi.visible = false
+		if muze_muhru_yazisi != null:
+			muze_muhru_yazisi.visible = false
+			muze_muhru_yazisi.modulate.a = 0.0
+			muze_muhru_yazisi.outline_modulate.a = 0.0
+
+
+func _physics_process(_delta: float) -> void:
+	# UV sadece inceleme modunda seciliyken calisir
+	if not uv_acik or kamera_dugumu == null or not kamera_dugumu.inceleme_modu or kamera_dugumu.incelenen_nesne == null:
+		if uv_isigi != null:
+			uv_isigi.visible = false
+		return
+
+	# Mor UI halkasini fare imlecine tasi
+	var fare_konumu := get_viewport().get_mouse_position()
+	if uv_halkasi != null:
+		uv_halkasi.position = fare_konumu - uv_halkasi.size * 0.5
+
+	# Fare konumundan incelenen nesneye isin at
+	var baslangic := kamera_dugumu.project_ray_origin(fare_konumu)
+	var yon := kamera_dugumu.project_ray_normal(fare_konumu)
+	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 2.0)
+	var sonuc := get_world_3d().direct_space_state.intersect_ray(sorgu)
+
+	if not sonuc.is_empty() and sonuc.get("collider") == kamera_dugumu.incelenen_nesne:
+		var carpisma_noktasi: Vector3 = sonuc["position"]
+		var yuzey_normali: Vector3 = sonuc["normal"]
+		# Mor OmniLight3D'yi yuzeyin hemen disina yerlestir
+		uv_isigi.global_position = carpisma_noktasi + yuzey_normali * 0.03
+		uv_isigi.visible = true
+
+		# Brosta isik muhurlu yuzdeyse mesafeye gore alfasini yumusakca ayarla
+		if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_yazisi != null:
+			var yazi_yonu: Vector3 = muze_muhru_yazisi.global_transform.basis.z.normalized()
+			if yuzey_normali.dot(yazi_yonu) > 0.5:
+				var mesafe: float = muze_muhru_yazisi.global_position.distance_to(uv_isigi.global_position)
+				var alfa: float = clampf((uv_mesafe_siniri - mesafe) / (uv_mesafe_siniri - 0.035), 0.0, 1.0)
+				muze_muhru_yazisi.visible = alfa > 0.01
+				muze_muhru_yazisi.modulate.a = alfa
+				muze_muhru_yazisi.outline_modulate.a = alfa
+				# Alfa 0.7'yi gectiginde muhur gorulmus sayilir
+				if alfa > 0.7:
+					muhur_goruldu = true
+			else:
+				muze_muhru_yazisi.visible = false
+				muze_muhru_yazisi.modulate.a = 0.0
+				muze_muhru_yazisi.outline_modulate.a = 0.0
+	else:
+		# Fare esyanin disindaysa mor isigi ve muhru gizle
+		uv_isigi.visible = false
+		if muze_muhru_yazisi != null:
+			muze_muhru_yazisi.visible = false
+			muze_muhru_yazisi.modulate.a = 0.0
+			muze_muhru_yazisi.outline_modulate.a = 0.0
 
 
 func bros_gecikmeli_getir() -> void:
@@ -1521,18 +1708,3 @@ func sonuc_goster(mesaj: String) -> void:
 		await kamera_dugumu.pencere_modundan_cik()
 	# Ziyaretci gittikten 2 saniye sonra brosu masaya getir
 	bros_gecikmeli_getir()
-
-
-func _input(olay: InputEvent) -> void:
-	# Oyun baslamadan, telefon paneli acikken veya vardiya bittiginde klavye islemlerini engelle
-	if not oyun_basladi or telefon_paneli_acik or vardiya_bitti:
-		return
-
-	# [F] tusu sadece brosu incelerken ve UV feneri alindiysa UV'yi acip kapatir
-	if olay is InputEventKey and olay.pressed and not olay.echo and olay.keycode == KEY_F:
-		if kamera_dugumu != null and kamera_dugumu.inceleme_modu and kamera_dugumu.incelenen_nesne == bros_dugumu:
-			if uv_fener_alindi:
-				uv_ayarla(not uv_acik)
-			else:
-				ust_not_goster(METINLER["uv_feneri_yok"], 2.5)
-		return
