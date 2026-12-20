@@ -159,7 +159,7 @@ func sahne_nesnelerini_hazirla() -> void:
 
 
 func lamba_malzemesini_ayarla(dugum: Node) -> void:
-	# Lamba govdesi isigin onunu kesmesin ve sicak sari hafif parlasin
+	# Lamba kendi dokusunu (albedo) korusun, isigin onunu kesmesin ve hafif sicak parlasin
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
 			cocuk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -169,10 +169,16 @@ func lamba_malzemesini_ayarla(dugum: Node) -> void:
 					if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
 						var yeni_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
 						if yeni_malzeme != null:
-							yeni_malzeme.roughness = clampf(yeni_malzeme.roughness, 0.35, 0.85)
+							yeni_malzeme.roughness = 0.6
 							yeni_malzeme.emission_enabled = true
-							yeni_malzeme.emission = Color(1.0, 0.78, 0.38)
-							yeni_malzeme.emission_energy_multiplier = 0.22
+							yeni_malzeme.emission = Color(1.0, 0.82, 0.48)
+							# Doku varsa emisyonu dokudan uret ki Blender dokusu bozulmasin
+							if yeni_malzeme.albedo_texture != null:
+								yeni_malzeme.emission_texture = yeni_malzeme.albedo_texture
+								yeni_malzeme.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+								yeni_malzeme.emission_energy_multiplier = 0.14
+							else:
+								yeni_malzeme.emission_energy_multiplier = 0.08
 							cocuk.set_surface_override_material(i, yeni_malzeme)
 		lamba_malzemesini_ayarla(cocuk)
 

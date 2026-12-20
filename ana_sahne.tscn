@@ -1,31 +1,52 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://ana_sahne.gd" id="1_ana"]
 [ext_resource type="PackedScene" path="res://modeller/masalambasi.glb" id="2_lamba"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
-background_color = Color(0.03, 0.05, 0.12, 1)
+background_color = Color(0.035, 0.06, 0.14, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.09, 0.12, 0.22, 1)
-ambient_light_energy = 0.35
+ambient_light_color = Color(0.24, 0.3, 0.44, 1)
+ambient_light_energy = 0.85
+tonemap_mode = 2
+tonemap_exposure = 1.05
+ssao_enabled = true
+ssao_radius = 0.8
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.75
+glow_bloom = 0.12
+glow_hdr_threshold = 1.05
+fog_enabled = true
+fog_light_color = Color(0.08, 0.13, 0.24, 1)
+fog_light_energy = 0.6
+fog_density = 0.035
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_zemin"]
-albedo_color = Color(0.16, 0.14, 0.13, 1)
+albedo_color = Color(0.2, 0.14, 0.1, 1)
+roughness = 0.6
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_zemin"]
 material = SubResource("StandardMaterial3D_zemin")
 size = Vector2(5, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tavan"]
-albedo_color = Color(0.14, 0.14, 0.16, 1)
+albedo_color = Color(0.22, 0.21, 0.22, 1)
+roughness = 0.9
 
 [sub_resource type="BoxMesh" id="BoxMesh_tavan"]
 material = SubResource("StandardMaterial3D_tavan")
 size = Vector3(5, 0.1, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar"]
-albedo_color = Color(0.22, 0.21, 0.2, 1)
+albedo_color = Color(0.62, 0.56, 0.46, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar_alt"]
+albedo_color = Color(0.25, 0.17, 0.12, 1)
+roughness = 0.72
 
 [sub_resource type="BoxMesh" id="BoxMesh_arka_duvar"]
 material = SubResource("StandardMaterial3D_duvar")
@@ -40,7 +61,7 @@ material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(0.15, 3, 4.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_on_alt"]
-material = SubResource("StandardMaterial3D_duvar")
+material = SubResource("StandardMaterial3D_duvar_alt")
 size = Vector3(5, 1, 0.15)
 
 [sub_resource type="BoxMesh" id="BoxMesh_on_ust"]
@@ -56,7 +77,8 @@ material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(1.5, 1.2, 0.15)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ahsap"]
-albedo_color = Color(0.28, 0.18, 0.11, 1)
+albedo_color = Color(0.42, 0.27, 0.16, 1)
+roughness = 0.7
 
 [sub_resource type="BoxMesh" id="BoxMesh_masa_tabla"]
 material = SubResource("StandardMaterial3D_ahsap")
@@ -127,7 +149,8 @@ size = Vector3(0.03, 0.03, 0.12)
 size = Vector3(0.07, 0.035, 0.035)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_ahsap"]
-albedo_color = Color(0.24, 0.15, 0.09, 1)
+albedo_color = Color(0.34, 0.21, 0.13, 1)
+roughness = 0.7
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_tutamak"]
 albedo_color = Color(0.65, 0.55, 0.3, 1)
@@ -219,6 +242,18 @@ mesh = SubResource("BoxMesh_on_sol")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 1.6, -2.2)
 mesh = SubResource("BoxMesh_on_sag")
 
+[node name="TavanDolguIsigi" type="OmniLight3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, -0.3)
+light_color = Color(0.68, 0.78, 0.96, 1)
+light_energy = 0.32
+omni_range = 7.5
+
+[node name="PencereAyIsigi" type="OmniLight3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, -1.95)
+light_color = Color(0.45, 0.62, 0.95, 1)
+light_energy = 0.45
+omni_range = 4.2
+
 [node name="Masa" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.1)
 
@@ -250,11 +285,18 @@ transform = Transform3D(0.052714, 0, 0, 0, 0.052714, 0, 0, 0, 0.052714, -0.0072,
 
 [node name="MasaLambasiIsigi" type="SpotLight3D" parent="Lamba"]
 transform = Transform3D(-0.287348, 0.423256, -0.859235, 0, 0.897068, 0.441892, 0.957826, 0.126977, -0.257771, 0.05, 0.36, 0.04)
-light_color = Color(1, 0.82, 0.45, 1)
-light_energy = 5.0
+light_color = Color(1, 0.78, 0.42, 1)
+light_energy = 7.5
 shadow_enabled = true
-spot_range = 6.5
-spot_angle = 58.0
+spot_range = 8.0
+spot_angle = 65.0
+spot_angle_attenuation = 0.85
+
+[node name="LambaCevreIsigi" type="OmniLight3D" parent="Lamba"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03, 0.34, 0.03)
+light_color = Color(1, 0.76, 0.4, 1)
+light_energy = 0.65
+omni_range = 1.6
 
 [node name="EtkilesimKubu" type="StaticBody3D" parent="." groups=["etkilesim"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -1)
