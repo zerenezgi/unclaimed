@@ -3,6 +3,10 @@ extends Node3D
 # Kamera kontrol scriptini yukle
 const KameraKontrol = preload("res://kamera_kontrol.gd")
 
+# Ses seviyeleri (dB cinsinden)
+const yagmur_ses: float = -10.0
+const muzik_ses: float = -22.0
+
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
 	"gorevli_notu": "Görevli: Bunu 2. peronda buldum.",
@@ -88,6 +92,7 @@ func _ready() -> void:
 	# Oda, masa ve lamba ana_sahne.tscn icinde node olarak tanimlidir
 	# Kalan sahne parcalarini sirayla olustur
 	ortam_kur()
+	sesleri_kur()
 	etkilesim_kubu_kur()
 	bros_kur()
 	telefon_kur()
@@ -112,6 +117,42 @@ func ortam_kur() -> void:
 	ortam_kaynagi = ortam
 	dunya_ortami.environment = ortam
 	add_child(dunya_ortami)
+
+
+func sesleri_kur() -> void:
+	# Yeniden baslatmada seslerin ust uste binmemesi icin kokte tek bir SesYoneticisi tut
+	var mevcut_ses := get_tree().root.get_node_or_null("SesYoneticisi")
+	if mevcut_ses != null:
+		return
+
+	# Kalici ses kapsayicisi olustur
+	var ses_yoneticisi := Node.new()
+	ses_yoneticisi.name = "SesYoneticisi"
+
+	# Yagmur sesi oynaticisi (orta seviye, finished sinyali ile surekli dongu)
+	var yagmur_oynatici := AudioStreamPlayer.new()
+	yagmur_oynatici.name = "YagmurOynatici"
+	var yagmur_akisi: AudioStream = load("res://sesler/yagmur.wav")
+	if yagmur_akisi != null:
+		yagmur_oynatici.stream = yagmur_akisi
+		yagmur_oynatici.volume_db = yagmur_ses
+		yagmur_oynatici.autoplay = true
+		yagmur_oynatici.finished.connect(yagmur_oynatici.play)
+	ses_yoneticisi.add_child(yagmur_oynatici)
+
+	# Muzik oynaticisi (yagmurdan belirgin sekilde kisik, finished sinyali ile surekli dongu)
+	var muzik_oynatici := AudioStreamPlayer.new()
+	muzik_oynatici.name = "MuzikOynatici"
+	var muzik_akisi: AudioStream = load("res://sesler/muzik.wav")
+	if muzik_akisi != null:
+		muzik_oynatici.stream = muzik_akisi
+		muzik_oynatici.volume_db = muzik_ses
+		muzik_oynatici.autoplay = true
+		muzik_oynatici.finished.connect(muzik_oynatici.play)
+	ses_yoneticisi.add_child(muzik_oynatici)
+
+	# _ready icinde root mesgul olabilecegi icin call_deferred ile ekle
+	get_tree().root.add_child.call_deferred(ses_yoneticisi)
 
 
 func etkilesim_kubu_kur() -> void:
