@@ -7,10 +7,6 @@ const KameraKontrol = preload("res://kamera_kontrol.gd")
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
 
-# Masa lambasi modeli olcek carpani (1.0 = otomatik 0.5 birim yukseklik) ve masa konumu
-const lamba_olcek: float = 1.0
-const lamba_konum: Vector3 = Vector3(-0.75, 0.79, -1.25)
-
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
 	"gorevli_notu": "Görevli: Bunu 2. peronda buldum.",
@@ -74,21 +70,25 @@ var telefon_paneli_acik: bool = false
 var vardiya_bitti: bool = false
 var ust_not_sayaci: int = 0
 
-# Normal ortam ve UV isik ayarlari
+# UV isik ayarlari
 const dolgu_isik_normal: float = 1.6
 const dolgu_isik_uv_orani: float = 0.30
 const uv_mesafe_siniri: float = 0.12
-var normal_ortam_rengi: Color = Color(0.09, 0.12, 0.22)
-var normal_ortam_enerjisi: float = 0.35
 
-# Sahne ve arayuz referanslari
-var ortam_kaynagi: Environment
+# .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
+@onready var lamba_modeli: Node3D = $Lamba/LambaModeli
+@onready var bros_dugumu: StaticBody3D = $Bros
+@onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
+@onready var muze_muhru_yazisi: Label3D = $Bros/MuzeMuhruYazisi
+@onready var salter_kolu: Node3D = $Salter/SalterKolu
+@onready var cekmece_dugumu: StaticBody3D = $Cekmece
+@onready var uv_feneri_dugumu: StaticBody3D = $Cekmece/UVFener
+@onready var uv_feneri_carpismasi: CollisionShape3D = $Cekmece/UVFener/FenerCarpisma
+
+# Kodla olusturulan sahne ve arayuz referanslari
 var uv_isigi: OmniLight3D
 var uv_slotu: Button
 var uv_halkasi: Panel
-var bros_dugumu: StaticBody3D
-var bros_carpismasi: CollisionShape3D
-var muze_muhru_yazisi: Label3D
 var ziyaretci_dugumu: Node3D
 var kamera_dugumu: Camera3D
 var diyalog_paneli: PanelContainer
@@ -102,10 +102,6 @@ var borc_yazisi: Label
 var telefon_karar_paneli: PanelContainer
 var telefon_buton_kutusu: HBoxContainer
 var telefon_sonuc_yazisi: Label
-var salter_kolu: Node3D
-var cekmece_dugumu: StaticBody3D
-var uv_feneri_dugumu: StaticBody3D
-var uv_feneri_carpismasi: CollisionShape3D
 var karartma_perdesi: ColorRect
 var vardiya_ozeti_paneli: PanelContainer
 var ozet_metni: Label
@@ -118,17 +114,10 @@ var ihbarname_paneli: PanelContainer
 
 
 func _ready() -> void:
-	# Oda, masa ve lamba ana_sahne.tscn icinde node olarak tanimlidir
-	# Kalan sahne parcalarini sirayla olustur
-	ortam_kur()
-	lamba_modeli_kur()
+	# Sabit 3D nesneler ana_sahne.tscn icindedir; baslangic durumlarini oku ve hazirla
+	sahne_nesnelerini_hazirla()
 	uv_isigi_kur()
 	sesleri_kur()
-	etkilesim_kubu_kur()
-	bros_kur()
-	telefon_kur()
-	salter_kur()
-	cekmece_kur()
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
@@ -147,81 +136,26 @@ func _ready() -> void:
 			kamera_dugumu.kilitle(true)
 
 
-func ortam_kur() -> void:
-	# Gece atmosferi icin koyu lacivert arka plan ve hafif ortam isigi ekle
-	var dunya_ortami := WorldEnvironment.new()
-	dunya_ortami.name = "DunyaOrtami"
-	var ortam := Environment.new()
-	ortam.background_mode = Environment.BG_COLOR
-	ortam.background_color = Color(0.03, 0.05, 0.12)
-	ortam.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	ortam.ambient_light_color = normal_ortam_rengi
-	ortam.ambient_light_energy = normal_ortam_enerjisi
-	ortam_kaynagi = ortam
-	dunya_ortami.environment = ortam
-	add_child(dunya_ortami)
+func sahne_nesnelerini_hazirla() -> void:
+	# Cekmece acilma/kapanma mesafesini .tscn konumundan oku (transform degistirilmez)
+	cekmece_kapali_z = cekmece_dugumu.position.z
+	cekmece_acik_z = cekmece_kapali_z + 0.36
 
+	# Bros oyun basinda gizli ve tiklanamaz olsun
+	bros_dugumu.visible = false
+	bros_carpismasi.disabled = true
 
-func lamba_modeli_kur() -> void:
-	# Sahnede bulunan Lamba dugumunu al ve konumunu sabitten uygula
-	var lamba_dugumu: Node3D = get_node_or_null("Lamba") as Node3D
-	if lamba_dugumu == null:
-		return
-	lamba_dugumu.position = lamba_konum
+	# Muze muhru metnini METINLER sozlugunden al ve basta gizli tut
+	muze_muhru_yazisi.text = METINLER["muze_muhru"]
+	muze_muhru_yazisi.visible = false
+	muze_muhru_yazisi.modulate.a = 0.0
+	muze_muhru_yazisi.outline_modulate.a = 0.0
 
-	# Gercek masa lambasi GLB modelini yukle ve olustur
-	var lamba_sahnesi: PackedScene = load("res://modeller/masalambasi.glb")
-	if lamba_sahnesi == null:
-		return
-	var model: Node3D = lamba_sahnesi.instantiate() as Node3D
-	if model == null:
-		return
-	model.name = "LambaModeli"
-	lamba_dugumu.add_child(model)
+	# UV feneri cekmece kapaliyken tiklanamaz olsun
+	uv_feneri_carpismasi.disabled = true
 
-	# Modelin AABB'sini hesaplayip yuksekligini yaklasik 0.5 birime olcekle
-	var aabb := model_aabb_hesapla(model, Transform3D.IDENTITY)
-	if aabb.size.y > 0.0001:
-		var otomatik_olcek: float = 0.5 / aabb.size.y
-		var son_olcek: float = otomatik_olcek * lamba_olcek
-		model.scale = Vector3.ONE * son_olcek
-		# Modeli X/Z ekseninde ortala ve tabanini masa yuzeyine (y = 0) oturt
-		var merkez := aabb.get_center()
-		model.position = Vector3(-merkez.x * son_olcek, -aabb.position.y * son_olcek, -merkez.z * son_olcek)
-
-	# Model malzemesini sicak sari masa lambasi atmosferine gore yumusakca duzelt
-	lamba_malzemesini_ayarla(model)
-
-	# SpotLight3D'yi abajurun ic altina hizala ve masanin ortasina cevir (renk/aci/enerji ayni)
-	var isik: SpotLight3D = lamba_dugumu.get_node_or_null("MasaLambasiIsigi") as SpotLight3D
-	if isik != null:
-		isik.position = Vector3(0.05, 0.36, 0.04)
-		isik.look_at(Vector3(0.0, 0.79, -1.0), Vector3.UP)
-
-
-func model_aabb_hesapla(dugum: Node, donusum: Transform3D) -> AABB:
-	# Model icindeki tum MeshInstance3D'lerin birlesik yerel AABB sinirini hesapla
-	var birlesik := AABB()
-	var ilk_parca: bool = true
-	for cocuk in dugum.get_children():
-		var alt_donusum := donusum
-		if cocuk is Node3D:
-			alt_donusum = donusum * cocuk.transform
-		if cocuk is MeshInstance3D and cocuk.mesh != null:
-			var parca_aabb: AABB = alt_donusum * cocuk.mesh.get_aabb()
-			if ilk_parca:
-				birlesik = parca_aabb
-				ilk_parca = false
-			else:
-				birlesik = birlesik.merge(parca_aabb)
-		var alt_aabb := model_aabb_hesapla(cocuk, alt_donusum)
-		if alt_aabb.size != Vector3.ZERO:
-			if ilk_parca:
-				birlesik = alt_aabb
-				ilk_parca = false
-			else:
-				birlesik = birlesik.merge(alt_aabb)
-	return birlesik
+	# Lamba modelinin golge ve malzeme ayarini uygula (konum/olcege dokunma)
+	lamba_malzemesini_ayarla(lamba_modeli)
 
 
 func lamba_malzemesini_ayarla(dugum: Node) -> void:
@@ -288,337 +222,6 @@ func sesleri_kur() -> void:
 
 	# _ready icinde root mesgul olabilecegi icin call_deferred ile ekle
 	get_tree().root.add_child.call_deferred(ses_yoneticisi)
-
-
-func etkilesim_kubu_kur() -> void:
-	# Cep saati yerine gececek etkilesimli kup (RayCast3D carpmasi icin StaticBody3D)
-	var govde := StaticBody3D.new()
-	govde.name = "CepSaatiKubu"
-	govde.position = Vector3(0.0, 0.85, -1.0)
-	# "etkilesim" grubuna ekle
-	govde.add_to_group("etkilesim")
-
-	# Carpisma sekli (kutu)
-	var carpisma := CollisionShape3D.new()
-	carpisma.name = "CarpismaSekli"
-	var sekil := BoxShape3D.new()
-	sekil.size = Vector3(0.12, 0.12, 0.12)
-	carpisma.shape = sekil
-	govde.add_child(carpisma)
-
-	# Gorunen kup modeli
-	var gorunum := MeshInstance3D.new()
-	gorunum.name = "KupGorunumu"
-	var kup_agi := BoxMesh.new()
-	kup_agi.size = Vector3(0.12, 0.12, 0.12)
-	gorunum.mesh = kup_agi
-	var pirinc_malzeme := StandardMaterial3D.new()
-	pirinc_malzeme.albedo_color = Color(0.85, 0.68, 0.28)
-	gorunum.material_override = pirinc_malzeme
-	govde.add_child(gorunum)
-
-	# Kupun arka yuzune buyuk, kalin ve yuksek kontrastli "A.K." yazisi ekle
-	var yazi := Label3D.new()
-	yazi.name = "BasHarfYazisi"
-	yazi.text = "A.K."
-	# Kalin sistem yazi tipi olustur
-	var yazi_tipi := SystemFont.new()
-	yazi_tipi.font_weight = 900
-	yazi.font = yazi_tipi
-	# Kup yuzeyine sigacak buyukluk ve yuksek kontrast ayarlari
-	yazi.font_size = 72
-	yazi.pixel_size = 0.00065
-	yazi.modulate = Color(1.0, 1.0, 1.0, 1.0)
-	yazi.outline_modulate = Color(0.0, 0.0, 0.0, 1.0)
-	yazi.outline_size = 18
-	yazi.double_sided = false
-	yazi.shaded = false
-	yazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	yazi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	# Yaziyi arka (-Z) yuzeyin hemen disina disa bakacak sekilde yerlestir
-	yazi.position = Vector3(0.0, 0.0, -0.061)
-	yazi.rotation = Vector3(0.0, PI, 0.0)
-	govde.add_child(yazi)
-
-	add_child(govde)
-
-
-func bros_kur() -> void:
-	# Dolandirici gittikten sonra masaya gelecek bros (yassi pirinc silindir)
-	bros_dugumu = StaticBody3D.new()
-	bros_dugumu.name = "BrosNesnesi"
-	bros_dugumu.position = Vector3(0.28, 0.805, -0.95)
-	bros_dugumu.visible = false
-	# "etkilesim" grubuna ekle
-	bros_dugumu.add_to_group("etkilesim")
-
-	# Carpisma sekli (gizliyken devre disi ki gorunmez brosa tiklanmasin)
-	bros_carpismasi = CollisionShape3D.new()
-	bros_carpismasi.name = "BrosCarpisma"
-	var sekil := CylinderShape3D.new()
-	sekil.radius = 0.065
-	sekil.height = 0.03
-	bros_carpismasi.shape = sekil
-	bros_carpismasi.disabled = true
-	bros_dugumu.add_child(bros_carpismasi)
-
-	# Yassi pirinc renkli silindir model
-	var gorunum := MeshInstance3D.new()
-	gorunum.name = "BrosGorunumu"
-	var silindir := CylinderMesh.new()
-	silindir.top_radius = 0.065
-	silindir.bottom_radius = 0.065
-	silindir.height = 0.03
-	gorunum.mesh = silindir
-	var pirinc_malzeme := StandardMaterial3D.new()
-	pirinc_malzeme.albedo_color = Color(0.82, 0.64, 0.26)
-	pirinc_malzeme.metallic = 0.4
-	pirinc_malzeme.roughness = 0.35
-	gorunum.material_override = pirinc_malzeme
-	bros_dugumu.add_child(gorunum)
-
-	# Arka (-Y) yuzde yalnizca UV isigi yaklastiginda parlayan buyuk, kalin "MUZE MUHRU" yazisi
-	muze_muhru_yazisi = Label3D.new()
-	muze_muhru_yazisi.name = "MuzeMuhruYazisi"
-	muze_muhru_yazisi.text = METINLER["muze_muhru"]
-	var yazi_tipi := SystemFont.new()
-	yazi_tipi.font_weight = 900
-	muze_muhru_yazisi.font = yazi_tipi
-	muze_muhru_yazisi.font_size = 64
-	muze_muhru_yazisi.pixel_size = 0.00052
-	muze_muhru_yazisi.autowrap_mode = TextServer.AUTOWRAP_WORD
-	muze_muhru_yazisi.width = 230.0
-	# Parlak beyazimsi mor UV rengi ve yuksek kontrastli koyu mor dis cizgi (basta gorunmez)
-	muze_muhru_yazisi.modulate = Color(0.92, 0.75, 1.0, 0.0)
-	muze_muhru_yazisi.outline_modulate = Color(0.32, 0.05, 0.65, 0.0)
-	muze_muhru_yazisi.outline_size = 20
-	muze_muhru_yazisi.shaded = false
-	muze_muhru_yazisi.double_sided = false
-	muze_muhru_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	muze_muhru_yazisi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	muze_muhru_yazisi.position = Vector3(0.0, -0.016, 0.0)
-	muze_muhru_yazisi.rotation = Vector3(PI / 2.0, 0.0, 0.0)
-	# UV kapaliyken hic gorunmesin
-	muze_muhru_yazisi.visible = false
-	bros_dugumu.add_child(muze_muhru_yazisi)
-
-	add_child(bros_dugumu)
-
-
-func telefon_kur() -> void:
-	# Masada duran basit telefon (kucuk koyu kutu + ustte silindir ahize)
-	var telefon := StaticBody3D.new()
-	telefon.name = "TelefonNesnesi"
-	telefon.position = Vector3(0.72, 0.79, -1.15)
-	# Etkilesim ve telefon gruplarina ekle
-	telefon.add_to_group("etkilesim")
-	telefon.add_to_group("telefon")
-
-	# Carpisma sekli
-	var carpisma := CollisionShape3D.new()
-	carpisma.name = "TelefonCarpisma"
-	var sekil := BoxShape3D.new()
-	sekil.size = Vector3(0.24, 0.17, 0.20)
-	carpisma.shape = sekil
-	carpisma.position = Vector3(0.0, 0.085, 0.0)
-	telefon.add_child(carpisma)
-
-	# Koyu telefon malzemesi
-	var koyu_malzeme := StandardMaterial3D.new()
-	koyu_malzeme.albedo_color = Color(0.11, 0.11, 0.13)
-
-	# Telefon govdesi (kucuk kutu)
-	var govde := MeshInstance3D.new()
-	govde.name = "TelefonGovde"
-	var kutu := BoxMesh.new()
-	kutu.size = Vector3(0.22, 0.10, 0.18)
-	govde.mesh = kutu
-	govde.material_override = koyu_malzeme
-	govde.position = Vector3(0.0, 0.05, 0.0)
-	telefon.add_child(govde)
-
-	# Telefon ahizesi (ustte yatay kucuk silindir)
-	var ahize := MeshInstance3D.new()
-	ahize.name = "TelefonAhize"
-	var silindir := CylinderMesh.new()
-	silindir.top_radius = 0.032
-	silindir.bottom_radius = 0.032
-	silindir.height = 0.24
-	ahize.mesh = silindir
-	ahize.material_override = koyu_malzeme
-	ahize.position = Vector3(0.0, 0.125, 0.0)
-	ahize.rotation = Vector3(0.0, 0.0, PI / 2.0)
-	telefon.add_child(ahize)
-
-	add_child(telefon)
-
-
-func salter_kur() -> void:
-	# Masanin yanindaki duvarda vardiya sonu salter kutusu (koyu gri kutu + kirmizi kol)
-	var salter := StaticBody3D.new()
-	salter.name = "SalterNesnesi"
-	salter.position = Vector3(1.30, 1.28, -2.09)
-	# Etkilesim ve salter gruplarina ekle
-	salter.add_to_group("etkilesim")
-	salter.add_to_group("salter")
-
-	# Carpisma sekli
-	var carpisma := CollisionShape3D.new()
-	carpisma.name = "SalterCarpisma"
-	var sekil := BoxShape3D.new()
-	sekil.size = Vector3(0.24, 0.30, 0.18)
-	carpisma.shape = sekil
-	salter.add_child(carpisma)
-
-	# Koyu gri salter kutusu
-	var kutu_gorunum := MeshInstance3D.new()
-	kutu_gorunum.name = "SalterKutu"
-	var kutu_agi := BoxMesh.new()
-	kutu_agi.size = Vector3(0.20, 0.26, 0.08)
-	kutu_gorunum.mesh = kutu_agi
-	var kutu_malzeme := StandardMaterial3D.new()
-	kutu_malzeme.albedo_color = Color(0.22, 0.23, 0.25)
-	kutu_gorunum.material_override = kutu_malzeme
-	salter.add_child(kutu_gorunum)
-
-	# Kirmizi kolun donus mentese noktasi (baslangicta yukari kalkik)
-	salter_kolu = Node3D.new()
-	salter_kolu.name = "SalterKolu"
-	salter_kolu.position = Vector3(0.0, 0.0, 0.04)
-	salter_kolu.rotation = Vector3(deg_to_rad(-35.0), 0.0, 0.0)
-	salter.add_child(salter_kolu)
-
-	# Kirmizi kol malzemesi (hafif gorunur olsun diye dusuk emisyonlu)
-	var kol_malzeme := StandardMaterial3D.new()
-	kol_malzeme.albedo_color = Color(0.85, 0.15, 0.15)
-	kol_malzeme.emission_enabled = true
-	kol_malzeme.emission = Color(0.12, 0.02, 0.02)
-
-	# Salter kolu cubugu
-	var kol_cubuk := MeshInstance3D.new()
-	kol_cubuk.name = "KolCubuk"
-	var cubuk_agi := BoxMesh.new()
-	cubuk_agi.size = Vector3(0.03, 0.03, 0.12)
-	kol_cubuk.mesh = cubuk_agi
-	kol_cubuk.material_override = kol_malzeme
-	kol_cubuk.position = Vector3(0.0, 0.0, 0.06)
-	salter_kolu.add_child(kol_cubuk)
-
-	# Salter kolu tutamaci
-	var kol_tutamac := MeshInstance3D.new()
-	kol_tutamac.name = "KolTutamac"
-	var tutamac_agi := BoxMesh.new()
-	tutamac_agi.size = Vector3(0.07, 0.035, 0.035)
-	kol_tutamac.mesh = tutamac_agi
-	kol_tutamac.material_override = kol_malzeme
-	kol_tutamac.position = Vector3(0.0, 0.0, 0.115)
-	salter_kolu.add_child(kol_tutamac)
-
-	add_child(salter)
-
-
-func cekmece_kur() -> void:
-	# Masanin sol on yuzunde koyu ahsap acilir cekmece
-	cekmece_dugumu = StaticBody3D.new()
-	cekmece_dugumu.name = "CekmeceNesnesi"
-	cekmece_dugumu.position = Vector3(-0.58, 0.61, cekmece_kapali_z)
-	# Etkilesim ve cekmece gruplarina ekle
-	cekmece_dugumu.add_to_group("etkilesim")
-	cekmece_dugumu.add_to_group("cekmece")
-
-	# Koyu ahsap ve pirinc tutamak malzemeleri
-	var ahsap_malzeme := StandardMaterial3D.new()
-	ahsap_malzeme.albedo_color = Color(0.24, 0.15, 0.09)
-	var tutamak_malzeme := StandardMaterial3D.new()
-	tutamak_malzeme.albedo_color = Color(0.65, 0.55, 0.30)
-
-	# Cekmece parcalari icin kisa yardimci dizi: [ad, boyut, konum, malzeme]
-	var parcalar: Array = [
-		["CekmeceTaban", Vector3(0.54, 0.02, 0.50), Vector3(0.0, -0.07, 0.0), ahsap_malzeme],
-		["CekmeceOn", Vector3(0.54, 0.16, 0.025), Vector3(0.0, 0.0, 0.24), ahsap_malzeme],
-		["CekmeceArka", Vector3(0.54, 0.16, 0.02), Vector3(0.0, 0.0, -0.24), ahsap_malzeme],
-		["CekmeceSol", Vector3(0.02, 0.16, 0.50), Vector3(-0.26, 0.0, 0.0), ahsap_malzeme],
-		["CekmeceSag", Vector3(0.02, 0.16, 0.50), Vector3(0.26, 0.0, 0.0), ahsap_malzeme],
-		["CekmeceTutamak", Vector3(0.14, 0.025, 0.03), Vector3(0.0, 0.01, 0.265), tutamak_malzeme],
-	]
-	for veri in parcalar:
-		var parca := MeshInstance3D.new()
-		parca.name = veri[0]
-		var kutu := BoxMesh.new()
-		kutu.size = veri[1]
-		parca.mesh = kutu
-		parca.material_override = veri[3]
-		parca.position = veri[2]
-		cekmece_dugumu.add_child(parca)
-
-	# On yuz carpismasi (ust kisim acik kalir ki fener rahat hedeflensin)
-	var on_carpisma := CollisionShape3D.new()
-	on_carpisma.name = "CekmeceOnCarpisma"
-	var on_sekil := BoxShape3D.new()
-	on_sekil.size = Vector3(0.56, 0.18, 0.08)
-	on_carpisma.shape = on_sekil
-	on_carpisma.position = Vector3(0.0, 0.0, 0.25)
-	cekmece_dugumu.add_child(on_carpisma)
-
-	# Taban carpismasi
-	var taban_carpisma := CollisionShape3D.new()
-	taban_carpisma.name = "CekmeceTabanCarpisma"
-	var taban_sekil := BoxShape3D.new()
-	taban_sekil.size = Vector3(0.54, 0.03, 0.50)
-	taban_carpisma.shape = taban_sekil
-	taban_carpisma.position = Vector3(0.0, -0.07, 0.0)
-	cekmece_dugumu.add_child(taban_carpisma)
-
-	# Cekmece icindeki kucuk UV feneri nesnesi
-	uv_feneri_dugumu = StaticBody3D.new()
-	uv_feneri_dugumu.name = "UvFeneriNesnesi"
-	uv_feneri_dugumu.position = Vector3(0.0, -0.02, 0.10)
-	uv_feneri_dugumu.add_to_group("etkilesim")
-	uv_feneri_dugumu.add_to_group("uv_feneri")
-
-	# Fener carpismasi (sadece cekmece acikken ve alinmamisken etkin)
-	uv_feneri_carpismasi = CollisionShape3D.new()
-	uv_feneri_carpismasi.name = "FenerCarpisma"
-	var fener_sekil := BoxShape3D.new()
-	fener_sekil.size = Vector3(0.20, 0.08, 0.08)
-	uv_feneri_carpismasi.shape = fener_sekil
-	uv_feneri_carpismasi.disabled = true
-	uv_feneri_dugumu.add_child(uv_feneri_carpismasi)
-
-	# Fener govdesi (koyu mor-mavi kucuk silindir)
-	var fener_govde := MeshInstance3D.new()
-	fener_govde.name = "FenerGovdesi"
-	var govde_silindir := CylinderMesh.new()
-	govde_silindir.top_radius = 0.024
-	govde_silindir.bottom_radius = 0.024
-	govde_silindir.height = 0.16
-	fener_govde.mesh = govde_silindir
-	var govde_malzeme := StandardMaterial3D.new()
-	govde_malzeme.albedo_color = Color(0.16, 0.10, 0.30)
-	govde_malzeme.emission_enabled = true
-	govde_malzeme.emission = Color(0.04, 0.02, 0.08)
-	fener_govde.material_override = govde_malzeme
-	fener_govde.rotation = Vector3(0.0, 0.0, PI / 2.0)
-	uv_feneri_dugumu.add_child(fener_govde)
-
-	# Fener ucu (parlak kucuk mor isik noktasi)
-	var fener_ucu := MeshInstance3D.new()
-	fener_ucu.name = "FenerUcu"
-	var uc_kure := SphereMesh.new()
-	uc_kure.radius = 0.022
-	uc_kure.height = 0.044
-	fener_ucu.mesh = uc_kure
-	var uc_malzeme := StandardMaterial3D.new()
-	uc_malzeme.albedo_color = Color(0.75, 0.30, 1.0)
-	uc_malzeme.emission_enabled = true
-	uc_malzeme.emission = Color(0.75, 0.30, 1.0)
-	uc_malzeme.emission_energy_multiplier = 2.0
-	fener_ucu.material_override = uc_malzeme
-	fener_ucu.position = Vector3(0.082, 0.0, 0.0)
-	uv_feneri_dugumu.add_child(fener_ucu)
-
-	cekmece_dugumu.add_child(uv_feneri_dugumu)
-	add_child(cekmece_dugumu)
 
 
 func ziyaretci_kur() -> void:

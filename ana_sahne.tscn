@@ -1,6 +1,14 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://ana_sahne.gd" id="1_ana"]
+[ext_resource type="PackedScene" path="res://modeller/masalambasi.glb" id="2_lamba"]
+
+[sub_resource type="Environment" id="Environment_gece"]
+background_mode = 1
+background_color = Color(0.03, 0.05, 0.12, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.09, 0.12, 0.22, 1)
+ambient_light_energy = 0.35
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_zemin"]
 albedo_color = Color(0.16, 0.14, 0.13, 1)
@@ -58,8 +66,121 @@ size = Vector3(2.2, 0.08, 0.9)
 material = SubResource("StandardMaterial3D_ahsap")
 size = Vector3(0.08, 0.71, 0.08)
 
+[sub_resource type="SystemFont" id="SystemFont_kalin"]
+font_weight = 900
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_kup"]
+size = Vector3(0.12, 0.12, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pirinc"]
+albedo_color = Color(0.85, 0.68, 0.28, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_kup"]
+size = Vector3(0.12, 0.12, 0.12)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_bros"]
+height = 0.03
+radius = 0.065
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bros"]
+albedo_color = Color(0.82, 0.64, 0.26, 1)
+metallic = 0.4
+roughness = 0.35
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bros"]
+top_radius = 0.065
+bottom_radius = 0.065
+height = 0.03
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_telefon"]
+size = Vector3(0.24, 0.17, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_telefon"]
+albedo_color = Color(0.11, 0.11, 0.13, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_telefon_govde"]
+size = Vector3(0.22, 0.1, 0.18)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_telefon_ahize"]
+top_radius = 0.032
+bottom_radius = 0.032
+height = 0.24
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_salter"]
+size = Vector3(0.24, 0.3, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_salter_kutu"]
+albedo_color = Color(0.22, 0.23, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_salter_kutu"]
+size = Vector3(0.2, 0.26, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_salter_kol"]
+albedo_color = Color(0.85, 0.15, 0.15, 1)
+emission_enabled = true
+emission = Color(0.12, 0.02, 0.02, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_salter_cubuk"]
+size = Vector3(0.03, 0.03, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_salter_tutamac"]
+size = Vector3(0.07, 0.035, 0.035)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_ahsap"]
+albedo_color = Color(0.24, 0.15, 0.09, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_tutamak"]
+albedo_color = Color(0.65, 0.55, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cekmece_taban"]
+size = Vector3(0.54, 0.02, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cekmece_on"]
+size = Vector3(0.54, 0.16, 0.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cekmece_arka"]
+size = Vector3(0.54, 0.16, 0.02)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cekmece_yan"]
+size = Vector3(0.02, 0.16, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cekmece_tutamak"]
+size = Vector3(0.14, 0.025, 0.03)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_on"]
+size = Vector3(0.56, 0.18, 0.08)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_taban"]
+size = Vector3(0.54, 0.03, 0.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_fener"]
+size = Vector3(0.2, 0.08, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fener_govde"]
+albedo_color = Color(0.16, 0.1, 0.3, 1)
+emission_enabled = true
+emission = Color(0.04, 0.02, 0.08, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fener_govde"]
+top_radius = 0.024
+bottom_radius = 0.024
+height = 0.16
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fener_uc"]
+albedo_color = Color(0.75, 0.3, 1, 1)
+emission_enabled = true
+emission = Color(0.75, 0.3, 1, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_fener_uc"]
+radius = 0.022
+height = 0.044
+
 [node name="AnaSahne" type="Node3D"]
 script = ExtResource("1_ana")
+
+[node name="DunyaOrtami" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_gece")
 
 [node name="Oda" type="Node3D" parent="."]
 
@@ -124,10 +245,155 @@ mesh = SubResource("BoxMesh_masa_ayak")
 [node name="Lamba" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.79, -1.25)
 
+[node name="LambaModeli" parent="Lamba" instance=ExtResource("2_lamba")]
+transform = Transform3D(0.052714, 0, 0, 0, 0.052714, 0, 0, 0, 0.052714, -0.0072, 0.1823, 0.0015)
+
 [node name="MasaLambasiIsigi" type="SpotLight3D" parent="Lamba"]
-transform = Transform3D(-0.27881, 0.514839, -0.810683, 0, 0.844156, 0.536097, 0.960346, 0.149469, -0.235359, 0.13, 0.41, 0.07)
+transform = Transform3D(-0.287348, 0.423256, -0.859235, 0, 0.897068, 0.441892, 0.957826, 0.126977, -0.257771, 0.05, 0.36, 0.04)
 light_color = Color(1, 0.82, 0.45, 1)
 light_energy = 5.0
 shadow_enabled = true
 spot_range = 6.5
 spot_angle = 58.0
+
+[node name="EtkilesimKubu" type="StaticBody3D" parent="." groups=["etkilesim"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -1)
+
+[node name="CarpismaSekli" type="CollisionShape3D" parent="EtkilesimKubu"]
+shape = SubResource("BoxShape3D_kup")
+
+[node name="KupGorunumu" type="MeshInstance3D" parent="EtkilesimKubu"]
+mesh = SubResource("BoxMesh_kup")
+material_override = SubResource("StandardMaterial3D_pirinc")
+
+[node name="BasHarfYazisi" type="Label3D" parent="EtkilesimKubu"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -0.061)
+double_sided = false
+shaded = false
+text = "A.K."
+font = SubResource("SystemFont_kalin")
+font_size = 72
+pixel_size = 0.00065
+outline_size = 18
+
+[node name="Bros" type="StaticBody3D" parent="." groups=["etkilesim"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.805, -0.95)
+
+[node name="BrosCarpisma" type="CollisionShape3D" parent="Bros"]
+shape = SubResource("CylinderShape3D_bros")
+
+[node name="BrosGorunumu" type="MeshInstance3D" parent="Bros"]
+mesh = SubResource("CylinderMesh_bros")
+material_override = SubResource("StandardMaterial3D_bros")
+
+[node name="MuzeMuhruYazisi" type="Label3D" parent="Bros"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.016, 0)
+double_sided = false
+shaded = false
+modulate = Color(0.92, 0.75, 1, 1)
+outline_modulate = Color(0.32, 0.05, 0.65, 1)
+text = "MÜZE MÜHRÜ"
+font = SubResource("SystemFont_kalin")
+font_size = 64
+pixel_size = 0.00052
+outline_size = 20
+autowrap_mode = 2
+width = 230.0
+
+[node name="Telefon" type="StaticBody3D" parent="." groups=["etkilesim", "telefon"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 0.79, -1.15)
+
+[node name="TelefonCarpisma" type="CollisionShape3D" parent="Telefon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0)
+shape = SubResource("BoxShape3D_telefon")
+
+[node name="TelefonGovde" type="MeshInstance3D" parent="Telefon"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+mesh = SubResource("BoxMesh_telefon_govde")
+material_override = SubResource("StandardMaterial3D_telefon")
+
+[node name="TelefonAhize" type="MeshInstance3D" parent="Telefon"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.125, 0)
+mesh = SubResource("CylinderMesh_telefon_ahize")
+material_override = SubResource("StandardMaterial3D_telefon")
+
+[node name="Salter" type="StaticBody3D" parent="." groups=["etkilesim", "salter"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.28, -2.09)
+
+[node name="SalterCarpisma" type="CollisionShape3D" parent="Salter"]
+shape = SubResource("BoxShape3D_salter")
+
+[node name="SalterKutu" type="MeshInstance3D" parent="Salter"]
+mesh = SubResource("BoxMesh_salter_kutu")
+material_override = SubResource("StandardMaterial3D_salter_kutu")
+
+[node name="SalterKolu" type="Node3D" parent="Salter"]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 0, 0.04)
+
+[node name="KolCubuk" type="MeshInstance3D" parent="Salter/SalterKolu"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.06)
+mesh = SubResource("BoxMesh_salter_cubuk")
+material_override = SubResource("StandardMaterial3D_salter_kol")
+
+[node name="KolTutamac" type="MeshInstance3D" parent="Salter/SalterKolu"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.115)
+mesh = SubResource("BoxMesh_salter_tutamac")
+material_override = SubResource("StandardMaterial3D_salter_kol")
+
+[node name="Cekmece" type="StaticBody3D" parent="." groups=["etkilesim", "cekmece"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 0.61, -0.9)
+
+[node name="CekmeceTaban" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+mesh = SubResource("BoxMesh_cekmece_taban")
+material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
+
+[node name="CekmeceOn" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.24)
+mesh = SubResource("BoxMesh_cekmece_on")
+material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
+
+[node name="CekmeceArka" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.24)
+mesh = SubResource("BoxMesh_cekmece_arka")
+material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
+
+[node name="CekmeceSol" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 0, 0)
+mesh = SubResource("BoxMesh_cekmece_yan")
+material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
+
+[node name="CekmeceSag" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+mesh = SubResource("BoxMesh_cekmece_yan")
+material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
+
+[node name="CekmeceTutamak" type="MeshInstance3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0.265)
+mesh = SubResource("BoxMesh_cekmece_tutamak")
+material_override = SubResource("StandardMaterial3D_cekmece_tutamak")
+
+[node name="CekmeceOnCarpisma" type="CollisionShape3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.25)
+shape = SubResource("BoxShape3D_cekmece_on")
+
+[node name="CekmeceTabanCarpisma" type="CollisionShape3D" parent="Cekmece"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+shape = SubResource("BoxShape3D_cekmece_taban")
+
+[node name="UVFener" type="StaticBody3D" parent="Cekmece" groups=["etkilesim", "uv_feneri"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 0.1)
+
+[node name="FenerCarpisma" type="CollisionShape3D" parent="Cekmece/UVFener"]
+shape = SubResource("BoxShape3D_fener")
+disabled = true
+
+[node name="FenerGovdesi" type="MeshInstance3D" parent="Cekmece/UVFener"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_fener_govde")
+material_override = SubResource("StandardMaterial3D_fener_govde")
+
+[node name="FenerUcu" type="MeshInstance3D" parent="Cekmece/UVFener"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.082, 0, 0)
+mesh = SubResource("SphereMesh_fener_uc")
+material_override = SubResource("StandardMaterial3D_fener_uc")
