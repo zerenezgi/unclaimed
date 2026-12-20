@@ -1,5 +1,9 @@
 extends Camera3D
 
+# Inceleme modunun basladigini ve bittigini bildiren sinyaller
+signal inceleme_basladi
+signal inceleme_bitti
+
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
 # Inceleme sirasinda nesne dondurme hassasiyeti
@@ -95,6 +99,8 @@ func inceleme_baslat(nesne: Node3D) -> void:
 	if crosshair != null:
 		crosshair.visible = false
 	imlec_ayarla(false)
+	# Inceleme modunun basladigini bildir
+	inceleme_basladi.emit()
 
 
 func inceleme_bitir() -> void:
@@ -117,6 +123,8 @@ func inceleme_bitir() -> void:
 	if crosshair != null:
 		crosshair.visible = true
 	imlec_ayarla(true)
+	# Inceleme modunun bittigini bildir
+	inceleme_bitti.emit()
 
 
 func _input(olay: InputEvent) -> void:
