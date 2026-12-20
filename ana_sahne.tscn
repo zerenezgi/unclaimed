@@ -8,7 +8,7 @@ background_mode = 1
 background_color = Color(0.035, 0.06, 0.14, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.24, 0.3, 0.44, 1)
-ambient_light_energy = 0.85
+ambient_light_energy = 0.65
 tonemap_mode = 2
 tonemap_exposure = 1.05
 ssao_enabled = true
@@ -41,7 +41,7 @@ material = SubResource("StandardMaterial3D_tavan")
 size = Vector3(5, 0.1, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar"]
-albedo_color = Color(0.62, 0.56, 0.46, 1)
+albedo_color = Color(0.5, 0.47, 0.42, 1)
 roughness = 0.88
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar_alt"]
@@ -245,7 +245,7 @@ mesh = SubResource("BoxMesh_on_sag")
 [node name="TavanDolguIsigi" type="OmniLight3D" parent="Oda"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.75, -0.3)
 light_color = Color(0.68, 0.78, 0.96, 1)
-light_energy = 0.32
+light_energy = 0.2
 omni_range = 7.5
 
 [node name="PencereAyIsigi" type="OmniLight3D" parent="Oda"]
