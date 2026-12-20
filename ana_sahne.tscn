@@ -1,0 +1,163 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://ana_sahne.gd" id="1_ana"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_zemin"]
+albedo_color = Color(0.16, 0.14, 0.13, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_zemin"]
+material = SubResource("StandardMaterial3D_zemin")
+size = Vector2(5, 4.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tavan"]
+albedo_color = Color(0.14, 0.14, 0.16, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tavan"]
+material = SubResource("StandardMaterial3D_tavan")
+size = Vector3(5, 0.1, 4.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar"]
+albedo_color = Color(0.22, 0.21, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_arka_duvar"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(5, 3, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sol_duvar"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(0.15, 3, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sag_duvar"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(0.15, 3, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_on_alt"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(5, 1, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_on_ust"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(5, 0.8, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_on_sol"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(1.5, 1.2, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_on_sag"]
+material = SubResource("StandardMaterial3D_duvar")
+size = Vector3(1.5, 1.2, 0.15)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ahsap"]
+albedo_color = Color(0.28, 0.18, 0.11, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_masa_tabla"]
+material = SubResource("StandardMaterial3D_ahsap")
+size = Vector3(2.2, 0.08, 0.9)
+
+[sub_resource type="BoxMesh" id="BoxMesh_masa_ayak"]
+material = SubResource("StandardMaterial3D_ahsap")
+size = Vector3(0.08, 0.71, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal"]
+albedo_color = Color(0.15, 0.15, 0.16, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lamba_taban"]
+material = SubResource("StandardMaterial3D_metal")
+size = Vector3(0.22, 0.04, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lamba_govde"]
+material = SubResource("StandardMaterial3D_metal")
+size = Vector3(0.04, 0.42, 0.04)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_baslik"]
+albedo_color = Color(0.25, 0.32, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lamba_baslik"]
+material = SubResource("StandardMaterial3D_baslik")
+size = Vector3(0.22, 0.12, 0.22)
+
+[node name="AnaSahne" type="Node3D"]
+script = ExtResource("1_ana")
+
+[node name="Oda" type="Node3D" parent="."]
+
+[node name="Zemin" type="MeshInstance3D" parent="Oda"]
+mesh = SubResource("PlaneMesh_zemin")
+
+[node name="Tavan" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
+mesh = SubResource("BoxMesh_tavan")
+
+[node name="ArkaDuvar" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 2.2)
+mesh = SubResource("BoxMesh_arka_duvar")
+
+[node name="SolDuvar" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.5, 0)
+mesh = SubResource("BoxMesh_sol_duvar")
+
+[node name="SagDuvar" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.5, 0)
+mesh = SubResource("BoxMesh_sag_duvar")
+
+[node name="OnDuvarAlt" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -2.2)
+mesh = SubResource("BoxMesh_on_alt")
+
+[node name="OnDuvarUst" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -2.2)
+mesh = SubResource("BoxMesh_on_ust")
+
+[node name="OnDuvarSol" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 1.6, -2.2)
+mesh = SubResource("BoxMesh_on_sol")
+
+[node name="OnDuvarSag" type="MeshInstance3D" parent="Oda"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.75, 1.6, -2.2)
+mesh = SubResource("BoxMesh_on_sag")
+
+[node name="Masa" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.1)
+
+[node name="MasaTablasi" type="MeshInstance3D" parent="Masa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("BoxMesh_masa_tabla")
+
+[node name="MasaAyak1" type="MeshInstance3D" parent="Masa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.355, -0.38)
+mesh = SubResource("BoxMesh_masa_ayak")
+
+[node name="MasaAyak2" type="MeshInstance3D" parent="Masa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.355, -0.38)
+mesh = SubResource("BoxMesh_masa_ayak")
+
+[node name="MasaAyak3" type="MeshInstance3D" parent="Masa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.355, 0.38)
+mesh = SubResource("BoxMesh_masa_ayak")
+
+[node name="MasaAyak4" type="MeshInstance3D" parent="Masa"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.355, 0.38)
+mesh = SubResource("BoxMesh_masa_ayak")
+
+[node name="Lamba" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.79, -1.25)
+
+[node name="LambaTabani" type="MeshInstance3D" parent="Lamba"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+mesh = SubResource("BoxMesh_lamba_taban")
+
+[node name="LambaGovdesi" type="MeshInstance3D" parent="Lamba"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+mesh = SubResource("BoxMesh_lamba_govde")
+
+[node name="LambaBasligi" type="MeshInstance3D" parent="Lamba"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.47, 0.03)
+mesh = SubResource("BoxMesh_lamba_baslik")
+
+[node name="MasaLambasiIsigi" type="SpotLight3D" parent="Lamba"]
+transform = Transform3D(-0.27881, 0.514839, -0.810683, 0, 0.844156, 0.536097, 0.960346, 0.149469, -0.235359, 0.13, 0.41, 0.07)
+light_color = Color(1, 0.82, 0.45, 1)
+light_energy = 5.0
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 58.0
