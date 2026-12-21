@@ -3,9 +3,10 @@ extends Node3D
 # Yuvarlak crosshair ve _draw() ikon scriptini yukle
 const NisanGosterge = preload("res://nisan_gosterge.gd")
 
-# Ses seviyeleri (dB cinsinden)
+# Ses seviyeleri (dB cinsinden) ve radyo gecis suresi (saniye)
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
+const radyo_gecis_suresi: float = 2.0
 
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
@@ -94,12 +95,12 @@ var telefon_titresim_zamani: float = 0.0
 
 # Radyo ses gecisi ve nota efekti sabitleri
 const radyo_kapali_ses: float = -80.0
-const radyo_ses_gecis_suresi: float = 0.15
 const nota_aralik_min: float = 0.8
 const nota_aralik_max: float = 1.1
 const nota_omur: float = 1.6
 var radyo_acik: bool = true
-var radyo_ses_tween: Tween
+var radyo_tween: Tween = null
+var radyo_isigi_normal_enerji: float = 0.25
 var nota_sayaci: float = 0.6
 var aktif_notalar: Array = []
 
@@ -181,10 +182,12 @@ func sahne_nesnelerini_hazirla() -> void:
 	if telefon_dugumu != null:
 		telefon_baslangic_x = telefon_dugumu.position.x
 
-	# Radyo oyun basinda (ve Yeniden Basla'da) acik baslasin
+	# Radyo oyun basinda (ve Yeniden Basla'da) acik baslasin; baslangic isik enerjisini sakla
 	radyo_acik = true
 	if radyo_isigi != null:
+		radyo_isigi_normal_enerji = radyo_isigi.light_energy
 		radyo_isigi.visible = true
+		radyo_isigi.light_energy = radyo_isigi_normal_enerji
 
 	# Tavan lambasinda golgeyi kapat ve sadece ampul mesh'ine sicak emission ver
 	ust_lamba_ayarla(ust_lamba_dugumu)
@@ -347,21 +350,30 @@ func radyo_tiklaninca() -> void:
 	if kamera_dugumu != null and kamera_dugumu.pencere_modu:
 		return
 
-	# Radyo durumunu tersine cevir ve gosterge isigi ile kamera bilgisini guncelle
+	# Radyo durumunu tersine cevir ve kamera bilgisini guncelle
 	radyo_acik = not radyo_acik
 	if kamera_dugumu != null:
 		kamera_dugumu.radyo_acik = radyo_acik
-	if radyo_isigi != null:
-		radyo_isigi.visible = radyo_acik
 
-	# Muzigi durdurmak yerine canli yayin gibi 0.15 saniyede kisip ac
+	# Onceki gecis hala calisiyorsa durdur ki kaldigi degerden yeni yone devam etsin
+	if radyo_tween != null and radyo_tween.is_valid():
+		radyo_tween.kill()
+
+	# Muzik sesini ve gosterge isigini paralel olarak 2 saniyede yumusakca degistir
 	var muzik_oynatici: AudioStreamPlayer = muzik_oynaticisini_bul()
-	if muzik_oynatici != null:
-		if radyo_ses_tween != null and radyo_ses_tween.is_valid():
-			radyo_ses_tween.kill()
-		var hedef_ses: float = muzik_ses if radyo_acik else radyo_kapali_ses
-		radyo_ses_tween = create_tween()
-		radyo_ses_tween.tween_property(muzik_oynatici, "volume_db", hedef_ses, radyo_ses_gecis_suresi)
+	if muzik_oynatici != null or radyo_isigi != null:
+		radyo_tween = create_tween()
+		radyo_tween.set_parallel(true)
+		radyo_tween.set_trans(Tween.TRANS_SINE)
+		radyo_tween.set_ease(Tween.EASE_IN_OUT)
+		if muzik_oynatici != null:
+			var hedef_ses: float = muzik_ses if radyo_acik else radyo_kapali_ses
+			radyo_tween.tween_property(muzik_oynatici, "volume_db", hedef_ses, radyo_gecis_suresi)
+		if radyo_isigi != null:
+			# Isigi gizlemek yerine enerjisini 0.0 ile normal degeri arasinda yumusakca degistir
+			radyo_isigi.visible = true
+			var hedef_enerji: float = radyo_isigi_normal_enerji if radyo_acik else 0.0
+			radyo_tween.tween_property(radyo_isigi, "light_energy", hedef_enerji, radyo_gecis_suresi)
 
 
 func radyo_notasi_olustur() -> void:
@@ -1646,6 +1658,10 @@ func oyunu_baslat() -> void:
 
 
 func oyunu_yeniden_baslat() -> void:
+	# Calisan radyo gecis tween'i varsa durdur
+	if radyo_tween != null and radyo_tween.is_valid():
+		radyo_tween.kill()
+		radyo_tween = null
 	# Ana ekran ve ihbarnameyi atlayip dogrudan oyuna donmek icin isaret birak
 	get_tree().root.set_meta("ana_ekrani_atla", true)
 	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (sesler tek kopya devam eder)

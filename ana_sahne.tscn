@@ -186,12 +186,12 @@ emission_energy_multiplier = 2.0
 radius = 0.022
 height = 0.044
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_radyo"]
-size = Vector3(0.34, 0.32, 0.24)
-
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
 radius = 0.3
 height = 1.7
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_radyo"]
+size = Vector3(0.34, 0.32, 0.24)
 
 [node name="AnaSahne" type="Node3D" unique_id=1874516496]
 script = ExtResource("1_ana")
