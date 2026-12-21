@@ -7,6 +7,16 @@ const NisanGosterge = preload("res://nisan_gosterge.gd")
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
 const radyo_gecis_suresi: float = 2.0
+const ziyaretci_ses_db: float = 0.0
+const telefon_ses_db: float = -2.0
+const tren_ses_db: float = -3.0
+const tren_titresim_siddeti: float = 0.006
+
+# Tren gecis zamanlama sabitleri
+const tren_ilk_gecis_suresi: float = 12.0
+const tren_aralik_min: float = 28.0
+const tren_aralik_max: float = 38.0
+const tren_gecis_suresi: float = 4.6
 
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
@@ -110,6 +120,8 @@ var aktif_notalar: Array = []
 @onready var oyuncu_dugumu: CharacterBody3D = $Oyuncu
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
+@onready var masa_lambasi_isigi: SpotLight3D = $Lamba/MasaLambasiIsigi
+@onready var tren_silueti: Node3D = $Oda/TrenSilueti
 @onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
@@ -124,6 +136,18 @@ var aktif_notalar: Array = []
 @onready var uv_feneri_carpismasi: CollisionShape3D = $Cekmece/UVFener/FenerCarpisma
 
 # Kodla olusturulan sahne ve arayuz referanslari
+var ziyaretci_sesi: AudioStreamPlayer
+var ziyaretci_ses_1: AudioStream
+var ziyaretci_ses_2: AudioStream
+var telefon_zil_sesi: AudioStreamPlayer
+var telefon_caliyor: bool = false
+var tren_sesi: AudioStreamPlayer
+var tren_ses_tween: Tween = null
+var masa_lambasi_normal_enerji: float = 7.5
+var tren_baslangic_x: float = -14.0
+var tren_sayaci: float = tren_ilk_gecis_suresi
+var tren_geciyor: bool = false
+var tren_gecis_zamani: float = 0.0
 var uv_isigi: OmniLight3D
 var uv_slotu: Button
 var uv_halkasi: Panel
@@ -155,6 +179,7 @@ func _ready() -> void:
 	sahne_nesnelerini_hazirla()
 	uv_isigi_kur()
 	sesleri_kur()
+	efekt_seslerini_kur()
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
@@ -181,6 +206,13 @@ func sahne_nesnelerini_hazirla() -> void:
 	# Telefonun .tscn icindeki baslangic X konumunu titresim icin sakla
 	if telefon_dugumu != null:
 		telefon_baslangic_x = telefon_dugumu.position.x
+
+	# Masa lambasi enerjisini ve trenin baslangic konumunu .tscn'den oku
+	if masa_lambasi_isigi != null:
+		masa_lambasi_normal_enerji = masa_lambasi_isigi.light_energy
+	if tren_silueti != null:
+		tren_baslangic_x = tren_silueti.position.x
+		tren_silueti.visible = false
 
 	# Radyo oyun basinda (ve Yeniden Basla'da) acik baslasin; baslangic isik enerjisini sakla
 	radyo_acik = true
@@ -239,21 +271,171 @@ func ust_lamba_ayarla(dugum: Node) -> void:
 
 
 func _process(delta: float) -> void:
-	# Muze brosunde muhur goruldugunde telefon karar verilene kadar sag-sol titresin
+	# Muze brosunde muhur goruldugunde telefon karar verilene kadar sag-sol titresin ve calsin
 	if telefon_dugumu != null:
 		if bros_masada and muhur_goruldu and karar == "" and not telefon_paneli_acik and not vardiya_bitti:
 			telefon_titresim_zamani += delta
-			# 1.2 saniye titreyip 1.0 saniye durarak calisiyor hissi ver
+			# 1.2 saniye titreyip calsin, 1.0 saniye durup sussun
 			if fmod(telefon_titresim_zamani, 2.2) < 1.2:
 				telefon_dugumu.position.x = telefon_baslangic_x + sin(telefon_titresim_zamani * telefon_titresim_hizi) * telefon_titresim_genlik
+				if not telefon_caliyor and telefon_zil_sesi != null:
+					telefon_zil_sesi.play()
+					telefon_caliyor = true
 			else:
 				telefon_dugumu.position.x = telefon_baslangic_x
-		elif telefon_titresim_zamani > 0.0:
+				if telefon_caliyor:
+					telefon_zilini_durdur()
+		elif telefon_titresim_zamani > 0.0 or telefon_caliyor:
 			telefon_dugumu.position.x = telefon_baslangic_x
 			telefon_titresim_zamani = 0.0
+			telefon_zilini_durdur()
 
 	# Radyo acikken ustunden yavasca yukselen nota efektlerini guncelle
 	radyo_notalarini_guncelle(delta)
+
+	# Disaridan gecen treni, sesini ve kamera/lamba titresimini guncelle
+	treni_guncelle(delta)
+
+
+func efekt_seslerini_kur() -> void:
+	# Ziyaretci seslendirme oynaticisi ve ses dosyalari (.mp3)
+	ziyaretci_sesi = AudioStreamPlayer.new()
+	ziyaretci_sesi.name = "ZiyaretciSesi"
+	ziyaretci_sesi.volume_db = ziyaretci_ses_db
+	add_child(ziyaretci_sesi)
+	ziyaretci_ses_1 = load("res://sesler/ziyaretci_1.mp3") as AudioStream
+	ziyaretci_ses_2 = load("res://sesler/ziyaretci_2.mp3") as AudioStream
+
+	# Telefon zil sesi oynaticisi (.wav)
+	telefon_zil_sesi = AudioStreamPlayer.new()
+	telefon_zil_sesi.name = "TelefonZilSesi"
+	telefon_zil_sesi.volume_db = telefon_ses_db
+	var telefon_akisi: AudioStream = load("res://sesler/telefon_sesi.wav") as AudioStream
+	if telefon_akisi != null:
+		telefon_zil_sesi.stream = telefon_akisi
+	add_child(telefon_zil_sesi)
+
+	# Gecen tren sesi oynaticisi (.wav)
+	tren_sesi = AudioStreamPlayer.new()
+	tren_sesi.name = "TrenSesi"
+	tren_sesi.volume_db = tren_ses_db
+	var tren_akisi: AudioStream = load("res://sesler/tren_sesi.wav") as AudioStream
+	if tren_akisi != null:
+		tren_sesi.stream = tren_akisi
+	add_child(tren_sesi)
+
+
+func ziyaretci_sesi_cal(akis: AudioStream) -> void:
+	# Onceki ziyaretci sesi caliyorsa durdur ve yenisini baslat
+	if ziyaretci_sesi == null:
+		return
+	if ziyaretci_sesi.playing:
+		ziyaretci_sesi.stop()
+	if akis != null:
+		ziyaretci_sesi.stream = akis
+		ziyaretci_sesi.volume_db = ziyaretci_ses_db
+		ziyaretci_sesi.play()
+
+
+func ziyaretci_sesini_durdur() -> void:
+	# Ziyaretci sesini hemen kes
+	if ziyaretci_sesi != null and ziyaretci_sesi.playing:
+		ziyaretci_sesi.stop()
+
+
+func telefon_zilini_durdur() -> void:
+	# Telefon zil sesini aninda durdur
+	telefon_caliyor = false
+	if telefon_zil_sesi != null and telefon_zil_sesi.playing:
+		telefon_zil_sesi.stop()
+
+
+func tren_gecisini_baslat() -> void:
+	# Tren siluetini pencere disina al ve sesini baslat
+	if tren_silueti == null:
+		return
+	tren_geciyor = true
+	tren_gecis_zamani = 0.0
+	tren_silueti.visible = true
+	tren_silueti.position.x = -14.0
+	if tren_ses_tween != null and tren_ses_tween.is_valid():
+		tren_ses_tween.kill()
+		tren_ses_tween = null
+	if tren_sesi != null and tren_sesi.stream != null:
+		tren_sesi.stop()
+		tren_sesi.volume_db = tren_ses_db
+		tren_sesi.play()
+
+
+func treni_sifirla() -> void:
+	# Tren gecisini, sesi, kamera ofsetini ve lamba enerjisini temiz sifirla
+	tren_geciyor = false
+	tren_gecis_zamani = 0.0
+	if tren_ses_tween != null and tren_ses_tween.is_valid():
+		tren_ses_tween.kill()
+		tren_ses_tween = null
+	if tren_sesi != null:
+		tren_sesi.stop()
+		tren_sesi.volume_db = tren_ses_db
+	if tren_silueti != null:
+		tren_silueti.visible = false
+		tren_silueti.position.x = tren_baslangic_x
+	if kamera_dugumu != null:
+		kamera_dugumu.h_offset = 0.0
+		kamera_dugumu.v_offset = 0.0
+	if masa_lambasi_isigi != null:
+		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji
+
+
+func treni_guncelle(delta: float) -> void:
+	# Ana ekranda, karartmada, ozette ve gazetede tren tetiklenmesin
+	if not oyun_basladi or vardiya_bitti:
+		if tren_geciyor:
+			treni_sifirla()
+		return
+
+	if not tren_geciyor:
+		tren_sayaci -= delta
+		if tren_sayaci <= 0.0:
+			tren_gecisini_baslat()
+		return
+
+	# Tren pencere boyunca 4.6 saniyede kayip gecsin
+	tren_gecis_zamani += delta
+	var oran: float = clampf(tren_gecis_zamani / tren_gecis_suresi, 0.0, 1.0)
+	if tren_silueti != null:
+		tren_silueti.position.x = lerpf(-14.0, 14.0, oran)
+
+	# Gecis ortasinda zirve yapan hafif kamera (h_offset/v_offset) ve lamba titresimi
+	var siddet: float = sin(oran * PI)
+	if kamera_dugumu != null:
+		var titreme_x: float = sin(tren_gecis_zamani * 52.0) * tren_titresim_siddeti * siddet
+		var titreme_y: float = cos(tren_gecis_zamani * 67.0) * tren_titresim_siddeti * siddet * 0.75
+		kamera_dugumu.h_offset = titreme_x
+		kamera_dugumu.v_offset = titreme_y
+	if masa_lambasi_isigi != null:
+		var dalga: float = sin(tren_gecis_zamani * 37.0) * 0.35 * siddet
+		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji + dalga
+
+	# Gecis bitince sifirla, tren sesini yumusakca kisip durdur ve yeni rastgele aralik sec
+	if tren_gecis_zamani >= tren_gecis_suresi:
+		tren_geciyor = false
+		tren_gecis_zamani = 0.0
+		if tren_silueti != null:
+			tren_silueti.visible = false
+			tren_silueti.position.x = tren_baslangic_x
+		if kamera_dugumu != null:
+			kamera_dugumu.h_offset = 0.0
+			kamera_dugumu.v_offset = 0.0
+		if masa_lambasi_isigi != null:
+			masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji
+		if tren_sesi != null and tren_sesi.playing:
+			if tren_ses_tween != null and tren_ses_tween.is_valid():
+				tren_ses_tween.kill()
+			tren_ses_tween = create_tween()
+			tren_ses_tween.tween_property(tren_sesi, "volume_db", -80.0, 1.2)
+			tren_ses_tween.tween_callback(tren_sesi.stop)
+		tren_sayaci = randf_range(tren_aralik_min, tren_aralik_max)
 
 
 func masa_malzemesini_ayarla(dugum: Node) -> void:
@@ -1463,7 +1645,8 @@ func telefon_tiklaninca() -> void:
 	if not bros_masada or not muhur_goruldu or karar != "":
 		ust_not_goster(METINLER["telefon_bos"], 2.5)
 		return
-	# Karar panelini ac ve kamerayi kilitle
+	# Karar panelini ac, zil sesini sustur ve kamerayi kilitle
+	telefon_zilini_durdur()
 	telefon_paneli_acik = true
 	telefon_buton_kutusu.visible = true
 	telefon_sonuc_yazisi.visible = false
@@ -1512,8 +1695,10 @@ func salter_tiklaninca() -> void:
 		ust_not_goster(METINLER["salter_erken"], 2.5)
 		return
 
-	# Vardiya bitisini baslat, kamerayi kilitle ve imleci gorunur yap
+	# Vardiya bitisini baslat, ses/tren efektlerini temizle, kamerayi kilitle ve imleci gorunur yap
 	vardiya_bitti = true
+	telefon_zilini_durdur()
+	treni_sifirla()
 	if kamera_dugumu != null:
 		kamera_dugumu.kilitle(true)
 	if diyalog_paneli != null:
@@ -1649,6 +1834,8 @@ func oyunu_baslat() -> void:
 	if oyun_basladi:
 		return
 	oyun_basladi = true
+	# Ilk tren oyun basladiktan 12 saniye sonra gecsin
+	tren_sayaci = tren_ilk_gecis_suresi
 	if borc_paneli != null:
 		borc_paneli.visible = true
 	bakiye_ekranini_guncelle()
@@ -1658,7 +1845,10 @@ func oyunu_baslat() -> void:
 
 
 func oyunu_yeniden_baslat() -> void:
-	# Calisan radyo gecis tween'i varsa durdur
+	# Calisan sesleri, tren gecisini ve radyo gecis tween'ini temiz sifirla
+	ziyaretci_sesini_durdur()
+	telefon_zilini_durdur()
+	treni_sifirla()
 	if radyo_tween != null and radyo_tween.is_valid():
 		radyo_tween.kill()
 		radyo_tween = null
@@ -1677,6 +1867,8 @@ func ziyaretciyi_gecikmeli_getir() -> void:
 	konusan_adi.text = METINLER["ziyaretci_adi"]
 	diyalog_metni.text = METINLER["ziyaretci_ilk_soz"]
 	diyalog_buton_kutusu.visible = true
+	# Ilk replik seslendirmesini cal
+	ziyaretci_sesi_cal(ziyaretci_ses_1)
 	# Inceleme modundaysa paneli gizli tut, cikinca pencere moduna gecilecek
 	if kamera_dugumu != null and kamera_dugumu.inceleme_modu:
 		diyalog_paneli.visible = false
@@ -1687,10 +1879,11 @@ func ziyaretciyi_gecikmeli_getir() -> void:
 
 
 func ziyaretciyi_sorgula() -> void:
-	# Sorgula butonu: ziyaretcinin ikinci sozunu goster
+	# Sorgula butonu: ziyaretcinin ikinci sozunu goster ve sesini cal
 	if not ziyaretci_aktif or karar_verildi:
 		return
 	diyalog_metni.text = METINLER["ziyaretci_ikinci_soz"]
+	ziyaretci_sesi_cal(ziyaretci_ses_2)
 
 
 func esyayi_ver() -> void:
@@ -1698,6 +1891,7 @@ func esyayi_ver() -> void:
 	if not ziyaretci_aktif or karar_verildi:
 		return
 	karar_verildi = true
+	ziyaretci_sesini_durdur()
 	tazminat_toplami += 500
 	bakiye_degistir(-500)
 	sonuc_goster(METINLER["yanlis_teslim"])
@@ -1708,6 +1902,7 @@ func ziyaretciyi_reddet() -> void:
 	if not ziyaretci_aktif or karar_verildi:
 		return
 	karar_verildi = true
+	ziyaretci_sesini_durdur()
 	sonuc_goster(METINLER["dogru_red"])
 
 

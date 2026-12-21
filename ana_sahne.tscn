@@ -186,6 +186,60 @@ emission_energy_multiplier = 2.0
 radius = 0.022
 height = 0.044
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_parmaklik"]
+albedo_color = Color(0.11, 0.12, 0.14, 1)
+metallic = 0.7
+roughness = 0.45
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_parmaklik_dikey"]
+material = SubResource("StandardMaterial3D_parmaklik")
+top_radius = 0.011
+bottom_radius = 0.011
+height = 1.22
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_parmaklik_yatay"]
+material = SubResource("StandardMaterial3D_parmaklik")
+top_radius = 0.012
+bottom_radius = 0.012
+height = 2.02
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_yagmur"]
+particle_flag_align_y = true
+emission_shape = 3
+emission_box_extents = Vector3(1.4, 0.15, 0.35)
+direction = Vector3(0.22, -1, 0)
+spread = 3.0
+initial_velocity_min = 4.2
+initial_velocity_max = 5.4
+gravity = Vector3(0.4, -4, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yagmur"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.62, 0.74, 0.9, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_yagmur_damlasi"]
+material = SubResource("StandardMaterial3D_yagmur")
+size = Vector3(0.004, 0.24, 0.004)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tren_govde"]
+albedo_color = Color(0.04, 0.05, 0.08, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_tren_govde"]
+material = SubResource("StandardMaterial3D_tren_govde")
+size = Vector3(12, 2.2, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tren_pencere"]
+albedo_color = Color(0.95, 0.85, 0.52, 1)
+emission_enabled = true
+emission = Color(0.95, 0.82, 0.45, 1)
+emission_energy_multiplier = 1.4
+
+[sub_resource type="BoxMesh" id="BoxMesh_tren_pencere"]
+material = SubResource("StandardMaterial3D_tren_pencere")
+size = Vector3(1.35, 0.75, 0.04)
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
 radius = 0.3
 height = 1.7
@@ -247,6 +301,80 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, -1.95)
 light_color = Color(0.45, 0.62, 0.95, 1)
 light_energy = 0.45
 omni_range = 4.2
+
+[node name="PencereParmakliklari" type="Node3D" parent="Oda" unique_id=1900004001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
+
+[node name="ParmaklikDikey1" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikDikey2" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikDikey3" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikDikey4" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikDikey5" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikDikey6" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 1.6, 0)
+mesh = SubResource("CylinderMesh_parmaklik_dikey")
+
+[node name="ParmaklikYatay" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004008]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1.32, 0)
+mesh = SubResource("CylinderMesh_parmaklik_yatay")
+
+[node name="PencereYagmuru" type="GPUParticles3D" parent="Oda" unique_id=1900004010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, -2.5)
+cast_shadow = 0
+amount = 140
+lifetime = 0.75
+preprocess = 1.0
+visibility_aabb = AABB(-2.5, -3, -1.5, 5, 3.5, 3)
+process_material = SubResource("ParticleProcessMaterial_yagmur")
+draw_pass_1 = SubResource("BoxMesh_yagmur_damlasi")
+
+[node name="TrenSilueti" type="Node3D" parent="Oda" unique_id=1900004020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.25, -5.2)
+visible = false
+
+[node name="TrenGovde" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004021]
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_govde")
+
+[node name="TrenPencere1" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.32, 0.71)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_pencere")
+
+[node name="TrenPencere2" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.32, 0.71)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_pencere")
+
+[node name="TrenPencere3" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004024]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0.71)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_pencere")
+
+[node name="TrenPencere4" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004025]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.32, 0.71)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_pencere")
+
+[node name="TrenPencere5" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.32, 0.71)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_tren_pencere")
 
 [node name="OdaCarpisma" type="StaticBody3D" parent="Oda" unique_id=1900001001]
 collision_mask = 0
