@@ -29,6 +29,11 @@ const inceleme_dolgu_enerji: float = 0.16
 const inceleme_dolgu_konum: Vector3 = Vector3(-0.45, -0.12, -0.22)
 const inceleme_dolgu_renk: Color = Color(1.0, 0.95, 0.88)
 const inceleme_dolgu_menzil: float = 1.8
+# Metalik yuzeylerde (ozellikle bros) parlama gezdiren capraz ust parilti isigi
+const inceleme_parilti_enerji: float = 0.65
+const inceleme_parilti_konum: Vector3 = Vector3(-0.28, 0.34, -0.16)
+const inceleme_parilti_renk: Color = Color(1.0, 0.96, 0.88)
+const inceleme_parilti_menzil: float = 1.6
 
 # Pencere modu dis cizgi (outline) ve hover parlama sabitleri
 const outline_kalinlik: float = 0.0035
@@ -80,6 +85,7 @@ var eski_donusum: Transform3D
 var inceleme_noktasi: Node3D
 var inceleme_isigi: OmniLight3D
 var inceleme_dolgu_isigi: OmniLight3D
+var inceleme_parilti_isigi: OmniLight3D
 
 # Crosshair alt etiketleri ve radyo acik/kapali durumu
 var radyo_acik: bool = true
@@ -125,6 +131,7 @@ func _ready() -> void:
 	inceleme_isigi.position = inceleme_ana_konum
 	inceleme_isigi.light_color = inceleme_ana_renk
 	inceleme_isigi.light_energy = inceleme_ana_enerji
+	inceleme_isigi.light_specular = 1.0
 	inceleme_isigi.omni_range = inceleme_ana_menzil
 	inceleme_isigi.visible = false
 	add_child(inceleme_isigi)
@@ -138,6 +145,17 @@ func _ready() -> void:
 	inceleme_dolgu_isigi.omni_range = inceleme_dolgu_menzil
 	inceleme_dolgu_isigi.visible = false
 	add_child(inceleme_dolgu_isigi)
+
+	# Nesne donduruldukce net metalik pariltilar gezdiren capraz ust isik
+	inceleme_parilti_isigi = OmniLight3D.new()
+	inceleme_parilti_isigi.name = "IncelemePariltiIsigi"
+	inceleme_parilti_isigi.position = inceleme_parilti_konum
+	inceleme_parilti_isigi.light_color = inceleme_parilti_renk
+	inceleme_parilti_isigi.light_energy = inceleme_parilti_enerji
+	inceleme_parilti_isigi.light_specular = 1.0
+	inceleme_parilti_isigi.omni_range = inceleme_parilti_menzil
+	inceleme_parilti_isigi.visible = false
+	add_child(inceleme_parilti_isigi)
 
 	# Pencere modu dis cizgi ve hover shader kaynaklarini kodla olustur
 	shaderlari_hazirla()
@@ -196,6 +214,9 @@ func inceleme_isik_orani_ayarla(oran: float) -> void:
 	if inceleme_dolgu_isigi != null:
 		inceleme_dolgu_isigi.light_energy = inceleme_dolgu_enerji * oran
 		inceleme_dolgu_isigi.light_color = inceleme_dolgu_renk
+	if inceleme_parilti_isigi != null:
+		inceleme_parilti_isigi.light_energy = inceleme_parilti_enerji * oran
+		inceleme_parilti_isigi.light_color = inceleme_parilti_renk
 
 
 func baslangic_konumuna_yerlestir() -> void:
@@ -480,6 +501,12 @@ func inceleme_baslat(nesne: Node3D) -> void:
 	# Incelemeye girmeden once fare vurgusunu ve pencere dis cizgilerini kapat
 	vurguyu_temizle()
 	pencere_cizgilerini_ayarla(false)
+	# Incelenen nesne ve tum alt mesh'lerindeki material_overlay katmanini kesin temizle
+	var temizlenecek_meshler: Array[MeshInstance3D] = []
+	meshleri_topla(nesne, temizlenecek_meshler)
+	for mesh_dugumu in temizlenecek_meshler:
+		if mesh_dugumu != null and is_instance_valid(mesh_dugumu):
+			mesh_dugumu.material_overlay = null
 	# Nesnenin eski yerini ve ebeveynini sakla
 	incelenen_nesne = nesne
 	eski_ebeveyn = kaynak_ebeveyn
@@ -491,12 +518,14 @@ func inceleme_baslat(nesne: Node3D) -> void:
 	nesne.position = Vector3.ZERO
 	nesne.rotation = Vector3.ZERO
 
-	# Inceleme modunu, iki zayif isigi ve inceleme arayuzunu ac, crosshair'i gizle
+	# Inceleme modunu, isiklari ve inceleme arayuzunu ac, crosshair'i gizle
 	inceleme_modu = true
 	surukleniyor = false
 	inceleme_isigi.visible = true
 	if inceleme_dolgu_isigi != null:
 		inceleme_dolgu_isigi.visible = true
+	if inceleme_parilti_isigi != null:
+		inceleme_parilti_isigi.visible = true
 	if inceleme_arayuzu != null:
 		inceleme_arayuzu.visible = true
 	if crosshair != null:
@@ -523,6 +552,8 @@ func inceleme_bitir() -> void:
 	inceleme_isigi.visible = false
 	if inceleme_dolgu_isigi != null:
 		inceleme_dolgu_isigi.visible = false
+	if inceleme_parilti_isigi != null:
+		inceleme_parilti_isigi.visible = false
 	if inceleme_arayuzu != null:
 		inceleme_arayuzu.visible = false
 

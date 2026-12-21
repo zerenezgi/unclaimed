@@ -11,10 +11,12 @@ const radyo_gecis_suresi: float = 2.0
 const ziyaretci_ses_db: float = 0.0
 const telefon_ses_db: float = -2.0
 const tren_ses_db: float = -3.0
-const salter_ses_db: float = -2.0
-const ui_tik_ses_db: float = -4.0
-const ui_hover_ses_db: float = -14.0
-const ui_hover_pitch: float = 1.18
+const salter_ses_db: float = 2.0
+const ui_basma_ses_db: float = -3.0
+const ui_hover_ses_db: float = -13.0
+const ui_hover_pitch: float = 1.15
+const ui_tik_sonrasi_hover_engel: float = 0.25
+const ui_hover_bekleme: float = 0.08
 const buton_hover_sure: float = 0.10
 const buton_hover_olcek: Vector2 = Vector2(1.04, 1.04)
 const tren_titresim_siddeti: float = 0.0018
@@ -189,8 +191,10 @@ var telefon_caliyor: bool = false
 var tren_sesi: AudioStreamPlayer
 var tren_ses_tween: Tween = null
 var salter_sesi: AudioStreamPlayer = null
-var ui_tik_sesi: AudioStreamPlayer = null
+var ui_basma_sesi: AudioStreamPlayer = null
 var ui_hover_sesi: AudioStreamPlayer = null
+var son_ui_tik_zamani: float = -10.0
+var son_ui_hover_zamani: float = -10.0
 var buton_tweenleri: Dictionary = {}
 var yagmur_fade_tween: Tween = null
 var muze_muhru_malzeme: StandardMaterial3D = null
@@ -405,31 +409,41 @@ func efekt_seslerini_kur() -> void:
 		tren_sesi.stream = tren_akisi
 	add_child(tren_sesi)
 
-	# Salter indirme sesi oynaticisi (.wav)
+	# Salter indirme sesi oynaticisi (16-bit stereo PCM WAV, Master bus, 2.0 dB)
 	salter_sesi = AudioStreamPlayer.new()
 	salter_sesi.name = "SalterSesi"
+	salter_sesi.bus = "Master"
 	salter_sesi.volume_db = salter_ses_db
 	var salter_akisi: AudioStream = load("res://sesler/salter_sesi.wav") as AudioStream
 	if salter_akisi != null:
 		salter_sesi.stream = salter_akisi
+	else:
+		push_error("Salter sesi yuklenemedi: res://sesler/salter_sesi.wav")
 	add_child(salter_sesi)
 
-	# UI buton tiklama sesi oynaticisi (.wav)
-	ui_tik_sesi = AudioStreamPlayer.new()
-	ui_tik_sesi.name = "UiTikSesi"
-	ui_tik_sesi.volume_db = ui_tik_ses_db
-	var ui_akisi: AudioStream = load("res://sesler/ui_tik.wav") as AudioStream
-	if ui_akisi != null:
-		ui_tik_sesi.stream = ui_akisi
-	add_child(ui_tik_sesi)
+	# UI buton tiklama sesi oynaticisi (ayri ui_basma.wav dosyasi, -3.0 dB)
+	ui_basma_sesi = AudioStreamPlayer.new()
+	ui_basma_sesi.name = "UiBasmaSesi"
+	ui_basma_sesi.bus = "Master"
+	ui_basma_sesi.volume_db = ui_basma_ses_db
+	var ui_basma_akisi: AudioStream = load("res://sesler/ui_basma.wav") as AudioStream
+	if ui_basma_akisi != null:
+		ui_basma_sesi.stream = ui_basma_akisi
+	else:
+		push_error("UI basma sesi yuklenemedi: res://sesler/ui_basma.wav")
+	add_child(ui_basma_sesi)
 
-	# Ayri hover dosyasi olmadigi icin ayni sesi daha kisik ve hafif tiz cal
+	# UI hover sesi oynaticisi (ui_tik.wav dosyasi, -13.0 dB, pitch 1.15)
 	ui_hover_sesi = AudioStreamPlayer.new()
 	ui_hover_sesi.name = "UiHoverSesi"
+	ui_hover_sesi.bus = "Master"
 	ui_hover_sesi.volume_db = ui_hover_ses_db
 	ui_hover_sesi.pitch_scale = ui_hover_pitch
-	if ui_akisi != null:
-		ui_hover_sesi.stream = ui_akisi
+	var ui_hover_akisi: AudioStream = load("res://sesler/ui_tik.wav") as AudioStream
+	if ui_hover_akisi != null:
+		ui_hover_sesi.stream = ui_hover_akisi
+	else:
+		push_error("UI hover sesi yuklenemedi: res://sesler/ui_tik.wav")
 	add_child(ui_hover_sesi)
 
 
@@ -441,14 +455,26 @@ func salter_sesi_cal() -> void:
 
 
 func ui_tik_sesi_cal() -> void:
-	# Her UI buton tiklamasinda kisa tik sesini cal
-	if ui_tik_sesi != null and ui_tik_sesi.stream != null:
-		ui_tik_sesi.stop()
-		ui_tik_sesi.play()
+	# Ayni karede cift tetiklemeyi engelle, hover sesini sustur ve ui_basma.wav cal
+	var simdi: float = float(Time.get_ticks_msec()) * 0.001
+	if simdi - son_ui_tik_zamani < 0.04:
+		return
+	son_ui_tik_zamani = simdi
+	if ui_hover_sesi != null and ui_hover_sesi.playing:
+		ui_hover_sesi.stop()
+	if ui_basma_sesi != null and ui_basma_sesi.stream != null:
+		ui_basma_sesi.stop()
+		ui_basma_sesi.play()
 
 
 func ui_hover_sesi_cal() -> void:
-	# Fare UI butonunun ustune geldiginde kisik ve hafif tiz sesi cal
+	# Tiklamadan sonraki 0.25 sn ve 0.08 sn aralik icinde hover sesini engelle
+	var simdi: float = float(Time.get_ticks_msec()) * 0.001
+	if simdi - son_ui_tik_zamani < ui_tik_sonrasi_hover_engel:
+		return
+	if simdi - son_ui_hover_zamani < ui_hover_bekleme:
+		return
+	son_ui_hover_zamani = simdi
 	if ui_hover_sesi != null and ui_hover_sesi.stream != null:
 		ui_hover_sesi.stop()
 		ui_hover_sesi.pitch_scale = ui_hover_pitch
@@ -653,21 +679,30 @@ func bros_malzemesini_ayarla(dugum: Node) -> void:
 						var yeni_mat: BaseMaterial3D = mevcut_mat.duplicate() as BaseMaterial3D
 						if yeni_mat != null:
 							var mat_adi: String = yeni_mat.resource_name.to_lower()
-							# Gercekci metal golgelendirme ve kabartma icin per-pixel shading zorunlu
+							# Gercekci metalik parilti icin per-pixel shading, rim kapali, metal/roughness dokulari temiz
 							yeni_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+							yeni_mat.rim_enabled = false
+							yeni_mat.metallic_texture = null
+							yeni_mat.roughness_texture = null
 							if mat_adi.contains("green") or (yeni_mat.albedo_color.get_luminance() < 0.20 and yeni_mat.albedo_color.g > yeni_mat.albedo_color.r):
-								yeni_mat.metallic = 0.62
-								yeni_mat.roughness = 0.34
+								yeni_mat.metallic = 0.28
+								yeni_mat.roughness = 0.16
+								yeni_mat.specular = 0.85
+								yeni_mat.clearcoat_enabled = true
+								yeni_mat.clearcoat = 0.75
+								yeni_mat.clearcoat_roughness = 0.12
 								if yeni_mat.albedo_texture == null:
-									yeni_mat.albedo_color = Color(0.16, 0.48, 0.28, 1.0)
+									yeni_mat.albedo_color = Color(0.10, 0.44, 0.24, 1.0)
 							else:
-								yeni_mat.metallic = 0.65
-								yeni_mat.roughness = 0.35
+								yeni_mat.metallic = 0.78
+								yeni_mat.roughness = 0.24
+								yeni_mat.specular = 0.75
+								yeni_mat.clearcoat_enabled = true
+								yeni_mat.clearcoat = 0.55
+								yeni_mat.clearcoat_roughness = 0.22
 								# Dokuyu koruyarak zengin antik pirinc/altin tonuna ayarla
 								yeni_mat.albedo_color = Color(0.92, 0.80, 0.56, 1.0)
-							# Kenar ve oymalarin secilmesi icin cok hafif rim isigi ac
-							yeni_mat.rim_enabled = true
-							yeni_mat.rim = 0.20
+							# rim kapali kalir (yuzeyi tek renk duzlestiriyor)
 							yeni_mat.rim_tint = 0.40
 							mesh_dugumu.set_surface_override_material(i, yeni_mat)
 		bros_malzemesini_ayarla(cocuk)
@@ -1162,8 +1197,8 @@ func butonu_noir_yap(buton: Button, font_boyut: int = 15) -> void:
 
 
 func buton_etkilesimi_bagla(buton: Button) -> void:
-	# Tum UI butonlarina ortak tik sesi ve yumusak hover buyume hareketi bagla
-	if buton == null:
+	# Tum UI butonlarina ortak tik/hover sesi ve yumusak hover hareketi bagla (cift baglantiyi engelle)
+	if buton == null or buton.has_meta("ui_etkilesim_bagli"):
 		return
 	if not buton.pressed.is_connected(ui_tik_sesi_cal):
 		buton.pressed.connect(ui_tik_sesi_cal)
@@ -1173,6 +1208,7 @@ func buton_etkilesimi_bagla(buton: Button) -> void:
 	var hover_bitir_cagri: Callable = buton_hover_bitir.bind(buton)
 	if not buton.mouse_exited.is_connected(hover_bitir_cagri):
 		buton.mouse_exited.connect(hover_bitir_cagri)
+	buton.set_meta("ui_etkilesim_bagli", true)
 
 
 func buton_hover_basla(buton: Button) -> void:

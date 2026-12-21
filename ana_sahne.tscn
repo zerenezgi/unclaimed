@@ -238,7 +238,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
 mesh = SubResource("BoxMesh_tavan")
 
 [node name="ArkaDuvar" type="MeshInstance3D" parent="Oda" unique_id=1490639375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.55571973)
 mesh = SubResource("BoxMesh_arka_duvar")
 
 [node name="SolDuvar" type="MeshInstance3D" parent="Oda" unique_id=686210590]
