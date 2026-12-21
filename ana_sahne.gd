@@ -105,6 +105,7 @@ var cekmece_harekette: bool = false
 var cekmece_kapali_z: float = -0.90
 var cekmece_acik_z: float = -0.54
 var muhur_goruldu: bool = false
+var muhur_kesfedildi: bool = false
 var karar: String = ""
 var telefon_paneli_acik: bool = false
 var vardiya_bitti: bool = false
@@ -114,6 +115,10 @@ var ust_not_sayaci: int = 0
 const dolgu_isik_normal: float = 1.6
 const dolgu_isik_uv_orani: float = 0.30
 const uv_mesafe_siniri: float = 0.14
+const uv_piksel_yaricap: float = 160.0
+const uv_belirme_suresi: float = 0.8
+const uv_solma_suresi: float = 0.45
+const uv_arka_yuz_esik: float = 0.2
 
 # Telefon titresim ayarlari (muhur gorulunce sag-sol titresir)
 const telefon_titresim_genlik: float = 0.006
@@ -153,6 +158,7 @@ const ziyaretci_donus_suresi: float = 0.25
 @onready var radyo_isigi: OmniLight3D = $Dekor/Radyo/RadyoIsigi
 @onready var radyo_nota_noktasi: Marker3D = $Dekor/Radyo/RadyoNotaNoktasi
 @onready var bros_dugumu: StaticBody3D = $Bros
+@onready var bros_modeli: Node3D = $Bros/BrosModeli
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
 @onready var muze_muhru_quad: MeshInstance3D = $Bros/MuzeMuhruQuad
 @onready var salter_modeli: Node3D = $Salter/SalterModeli
@@ -277,17 +283,25 @@ func sahne_nesnelerini_hazirla() -> void:
 	bros_dugumu.visible = false
 	bros_carpismasi.disabled = true
 
-	# Muze muhru gorselinin saydam malzemesini kopyala ve basta gizli tut
+	# Bros modelinin asiri metalik/karanlik malzemelerini yumusat ve okunur hale getir
+	bros_malzemesini_ayarla(bros_modeli)
+
+	# Muze muhru durumunu sifirla, dokuyu yukle ve saydam malzemesini olustur
+	muhur_goruldu = false
+	muhur_kesfedildi = false
+	var muhur_dokusu: Texture2D = load("res://gorseller/muze_muhru.png") as Texture2D
+	if muhur_dokusu == null:
+		push_error("Muze muhru dokusu yuklenemedi: res://gorseller/muze_muhru.png")
 	if muze_muhru_quad != null:
-		var mevcut_muhur_mat: Material = muze_muhru_quad.get_active_material(0)
-		if mevcut_muhur_mat is BaseMaterial3D:
-			var kopya_muhur: StandardMaterial3D = (mevcut_muhur_mat as BaseMaterial3D).duplicate() as StandardMaterial3D
-			if kopya_muhur != null:
-				kopya_muhur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				kopya_muhur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				kopya_muhur.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
-				muze_muhru_quad.material_override = kopya_muhur
-				muze_muhru_malzeme = kopya_muhur
+		var kopya_muhur: StandardMaterial3D = StandardMaterial3D.new()
+		kopya_muhur.albedo_texture = muhur_dokusu
+		kopya_muhur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		kopya_muhur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		kopya_muhur.cull_mode = BaseMaterial3D.CULL_DISABLED
+		kopya_muhur.render_priority = 2
+		kopya_muhur.albedo_color = Color(1.0, 0.25, 0.25, 0.0)
+		muze_muhru_quad.material_override = kopya_muhur
+		muze_muhru_malzeme = kopya_muhur
 		muze_muhru_quad.visible = false
 
 	# Tren vagon isigi baslangicta sonuk olsun
@@ -555,6 +569,41 @@ func lamba_malzemesini_ayarla(dugum: Node) -> void:
 								yeni_malzeme.emission_energy_multiplier = 0.08
 							cocuk.set_surface_override_material(i, yeni_malzeme)
 		lamba_malzemesini_ayarla(cocuk)
+
+
+func bros_malzemesini_ayarla(dugum: Node) -> void:
+	# Dugum bossa hata vermeden cik
+	if dugum == null:
+		return
+	# Bros modelindeki tum malzemeleri unique yapip karanlik metal gorunumunu duzelt
+	for cocuk in dugum.get_children():
+		if cocuk is MeshInstance3D:
+			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
+			if mesh_dugumu.mesh != null:
+				for i in range(mesh_dugumu.mesh.get_surface_count()):
+					var mevcut_mat: Material = mesh_dugumu.get_active_material(i)
+					if mevcut_mat != null and mevcut_mat is BaseMaterial3D:
+						var yeni_mat: BaseMaterial3D = mevcut_mat.duplicate() as BaseMaterial3D
+						if yeni_mat != null:
+							var mat_adi: String = yeni_mat.resource_name.to_lower()
+							# Saf metal (1.0) ve roughness 0.0 karanlik ortamda siyah yansiyor
+							if mat_adi.contains("green") or (yeni_mat.albedo_color.get_luminance() < 0.20 and yeni_mat.albedo_color.g > yeni_mat.albedo_color.r):
+								yeni_mat.metallic = 0.18
+								yeni_mat.roughness = 0.46
+								yeni_mat.albedo_color = Color(0.16, 0.50, 0.28, 1.0)
+							else:
+								yeni_mat.metallic = minf(yeni_mat.metallic, 0.32)
+								yeni_mat.roughness = 0.50
+								if yeni_mat.albedo_texture != null:
+									yeni_mat.albedo_color = Color(1.0, 0.94, 0.82, 1.0)
+								else:
+									yeni_mat.albedo_color = Color(1.0, 0.82, 0.46, 1.0)
+							# Kenar ve oymalarin secilmesi icin hafif rim isigi ac
+							yeni_mat.rim_enabled = true
+							yeni_mat.rim = 0.25
+							yeni_mat.rim_tint = 0.35
+							mesh_dugumu.set_surface_override_material(i, yeni_mat)
+		bros_malzemesini_ayarla(cocuk)
 
 
 func uv_isigi_kur() -> void:
@@ -1872,7 +1921,7 @@ func uv_ayarla(acik: bool) -> void:
 	# UV slotunun gorunumunu, halkayi ve dolgu isigi parlakligini guncelle
 	uv_acik = acik
 	if uv_slotu != null:
-		var stil := uv_slot_stili_olustur(acik)
+		var stil: StyleBoxFlat = uv_slot_stili_olustur(acik)
 		uv_slotu.add_theme_stylebox_override("normal", stil)
 		uv_slotu.add_theme_stylebox_override("hover", stil)
 		uv_slotu.add_theme_stylebox_override("pressed", stil)
@@ -1883,13 +1932,20 @@ func uv_ayarla(acik: bool) -> void:
 	if not acik:
 		if uv_isigi != null:
 			uv_isigi.visible = false
-		if muze_muhru_quad != null:
-			muze_muhru_quad.visible = false
-		if muze_muhru_malzeme != null:
-			muze_muhru_malzeme.albedo_color.a = 0.0
+		if muhur_kesfedildi:
+			# Kesfedilen muhur UV kapatilsa da brosun arkasinda gorunur kalsin
+			if muze_muhru_quad != null:
+				muze_muhru_quad.visible = true
+			if muze_muhru_malzeme != null:
+				muze_muhru_malzeme.albedo_color.a = 1.0
+		else:
+			if muze_muhru_quad != null:
+				muze_muhru_quad.visible = false
+			if muze_muhru_malzeme != null:
+				muze_muhru_malzeme.albedo_color.a = 0.0
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	# UV sadece inceleme modunda seciliyken calisir
 	if not uv_acik or kamera_dugumu == null or not kamera_dugumu.inceleme_modu or kamera_dugumu.incelenen_nesne == null:
 		if uv_isigi != null:
@@ -1897,7 +1953,7 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	# Mor UI halkasini fare imlecine tasi
-	var fare_konumu := get_viewport().get_mouse_position()
+	var fare_konumu: Vector2 = get_viewport().get_mouse_position()
 	if uv_halkasi != null:
 		uv_halkasi.position = fare_konumu - uv_halkasi.size * 0.5
 
@@ -1914,28 +1970,42 @@ func _physics_process(_delta: float) -> void:
 		# Mor OmniLight3D'yi yuzeyin hemen disina yerlestir
 		uv_isigi.global_position = carpisma_noktasi + yuzey_normali * 0.03
 		uv_isigi.visible = true
-
-		# Brosta isik muhurlu arka yuzdeyse muze_muhru.png alfasini mesafeye gore artir
-		if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_quad != null and muze_muhru_malzeme != null:
-			var muhur_yonu: Vector3 = muze_muhru_quad.global_transform.basis.z.normalized()
-			if yuzey_normali.dot(muhur_yonu) > 0.5:
-				var mesafe: float = muze_muhru_quad.global_position.distance_to(uv_isigi.global_position)
-				var alfa: float = clampf((uv_mesafe_siniri - mesafe) / (uv_mesafe_siniri - 0.035), 0.0, 1.0)
-				muze_muhru_quad.visible = alfa > 0.01
-				muze_muhru_malzeme.albedo_color.a = alfa
-				# Alfa 0.7'yi gectiginde muhur kesfedilmis sayilir (telefon calmaya baslar)
-				if alfa > 0.7:
-					muhur_goruldu = true
-			else:
-				muze_muhru_quad.visible = false
-				muze_muhru_malzeme.albedo_color.a = 0.0
 	else:
-		# Fare esyanin disindaysa mor isigi ve muhru gizle
+		# Fare esyanin disindaysa isigi once gizle (bros muhur kontrolu asagida ayri calisir)
 		uv_isigi.visible = false
-		if muze_muhru_quad != null:
-			muze_muhru_quad.visible = false
-		if muze_muhru_malzeme != null:
-			muze_muhru_malzeme.albedo_color.a = 0.0
+
+	# Brosta arka yuz kameraya donukken ekran mesafesiyle guvenilir muhur tespiti yap
+	if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_quad != null and muze_muhru_malzeme != null:
+		var muhur_normali: Vector3 = muze_muhru_quad.global_transform.basis.z.normalized()
+		var kameraya_yon: Vector3 = (kamera_dugumu.global_position - muze_muhru_quad.global_position).normalized()
+		var arka_yuz_gorunuyor: bool = muhur_normali.dot(kameraya_yon) > uv_arka_yuz_esik
+
+		var isik_uzerinde: bool = false
+		if arka_yuz_gorunuyor and not kamera_dugumu.is_position_behind(muze_muhru_quad.global_position):
+			var muhur_ekran: Vector2 = kamera_dugumu.unproject_position(muze_muhru_quad.global_position)
+			if fare_konumu.distance_to(muhur_ekran) <= uv_piksel_yaricap:
+				isik_uzerinde = true
+
+		# Fare kenarda kalsa bile muhur uzerindeyken mor isik yansin
+		if isik_uzerinde and not uv_isigi.visible:
+			uv_isigi.global_position = muze_muhru_quad.global_position + muhur_normali * 0.03
+			uv_isigi.visible = true
+
+		if isik_uzerinde:
+			var yeni_alfa: float = minf(1.0, muze_muhru_malzeme.albedo_color.a + delta / uv_belirme_suresi)
+			muze_muhru_malzeme.albedo_color.a = yeni_alfa
+			muze_muhru_quad.visible = yeni_alfa > 0.01
+			# Alfa 0.7'ye ulastiginda muhur kesfedilmis sayilir ve telefon calmaya baslar
+			if yeni_alfa >= 0.7:
+				muhur_kesfedildi = true
+				muhur_goruldu = true
+		elif muhur_kesfedildi:
+			muze_muhru_malzeme.albedo_color.a = 1.0
+			muze_muhru_quad.visible = true
+		else:
+			var dusen_alfa: float = maxf(0.0, muze_muhru_malzeme.albedo_color.a - delta / uv_solma_suresi)
+			muze_muhru_malzeme.albedo_color.a = dusen_alfa
+			muze_muhru_quad.visible = dusen_alfa > 0.01
 
 
 func bros_gecikmeli_getir() -> void:

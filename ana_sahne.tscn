@@ -124,17 +124,19 @@ size = Vector3(1.78, 0.875, 0.88)
 size = Vector3(0.185, 0.06, 0.24)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bros"]
-size = Vector3(0.11, 0.055, 0.145)
+size = Vector3(0.16, 0.055, 0.22)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_muze_muhru"]
+render_priority = 2
 transparency = 1
+cull_mode = 2
 shading_mode = 0
-albedo_color = Color(1, 1, 1, 0)
+albedo_color = Color(1, 0.25, 0.25, 0)
 albedo_texture = ExtResource("19_muze_muhru")
 
 [sub_resource type="QuadMesh" id="QuadMesh_muze_muhru"]
 material = SubResource("StandardMaterial3D_muze_muhru")
-size = Vector2(0.056, 0.056)
+size = Vector2(0.072, 0.072)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_telefon"]
 size = Vector3(0.28, 0.22, 0.26)
@@ -399,7 +401,7 @@ shape = SubResource("BoxShape3D_kup")
 transform = Transform3D(0.07, 0, 0, 0, 0, 0.07, 0, -0.07, 0, 0, 0.0018, 0.0201)
 
 [node name="Bros" type="StaticBody3D" parent="." unique_id=473755302 groups=["etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.324, 0.933, -1.433)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.324, 0.926, -1.433)
 collision_layer = 2
 collision_mask = 0
 
@@ -407,10 +409,10 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_bros")
 
 [node name="BrosModeli" parent="Bros" unique_id=1900006010 instance=ExtResource("18_bros")]
-transform = Transform3D(0.0024, 0, 0, 0, 0, 0.0024, 0, -0.0024, 0, 0, -0.0039, -0.0018)
+transform = Transform3D(0.0036, 0, 0, 0, 0.000866, 0.003494, 0, -0.003494, 0.000866, -0.00002, -0.00742, -0.00244)
 
 [node name="MuzeMuhruQuad" type="MeshInstance3D" parent="Bros" unique_id=1900006011]
-transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, -0.02, 0)
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.0165, 0)
 visible = false
 cast_shadow = 0
 mesh = SubResource("QuadMesh_muze_muhru")

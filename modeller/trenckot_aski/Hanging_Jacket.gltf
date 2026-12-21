@@ -1,0 +1,384 @@
+{
+  "asset": {
+    "generator": "OpenSceneGraph 3.5.6",
+    "version": "2.0"
+  },
+  "accessors": [
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 2172,
+      "max": [
+        0.3968644440174103,
+        1.5499323606491089,
+        0.4010498821735382
+      ],
+      "min": [
+        -0.44203299283981323,
+        -1.1347899436950684,
+        -0.5271070003509521
+      ],
+      "bufferView": 0,
+      "byteOffset": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5126,
+      "count": 2172,
+      "bufferView": 0,
+      "byteOffset": 12
+    },
+    {
+      "type": "VEC4",
+      "componentType": 5126,
+      "count": 2172,
+      "bufferView": 0,
+      "byteOffset": 24
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 2172,
+      "bufferView": 0,
+      "byteOffset": 40
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 12762,
+      "bufferView": 1,
+      "byteOffset": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 104256,
+      "byteStride": 48,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 104256,
+      "byteLength": 25524,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    },
+    {
+      "source": 3,
+      "sampler": 0
+    },
+    {
+      "source": 1,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "Jacket_albedo.jpg",
+      "mimeType": "image/jpeg",
+      "uri": "images/Jacket_albedo.jpg"
+    },
+    {
+      "name": "Jacket_metallic.jpg_metalrough",
+      "mimeType": "image/png",
+      "uri": "images/Jacket_metallic.jpg_metalrough.png"
+    },
+    {
+      "name": "Jacket_normal.png",
+      "mimeType": "image/png",
+      "uri": "images/Jacket_normal.png"
+    },
+    {
+      "name": "Jacket_AO.jpg",
+      "mimeType": "image/jpeg",
+      "uri": "images/Jacket_AO.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "Hanging_Jacket.bin",
+      "byteLength": 129780
+    }
+  ],
+  "materials": [
+    {
+      "name": "Jacket",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 3
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      },
+      "occlusionTexture": {
+        "index": 2
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "defaultMaterial",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TANGENT": 2,
+            "TEXCOORD_0": 3
+          },
+          "mode": 4,
+          "material": 0,
+          "indices": 4
+        }
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "name": "InitialViewCamera",
+      "extras": {
+        "camera": {
+          "source": "sketchfab",
+          "role": "initial",
+          "orbit": {
+            "target": [
+              -0.022584274411201477,
+              0.20757121123208688,
+              -0.06302855001547886
+            ],
+            "distance": 3.8699323420418916,
+            "targetNodeName": "InitialViewCamera_Target",
+            "constraints": {
+              "enabled": false,
+              "pan": true,
+              "yaw": {
+                "enabled": false,
+                "min": -3.141593,
+                "max": 3.141593
+              },
+              "pitch": {
+                "enabled": false,
+                "min": -1.555089,
+                "max": 1.555089
+              },
+              "zoom": {
+                "enabled": false,
+                "min": 0,
+                "max": 199.92946221100507
+              }
+            }
+          },
+          "dof": {
+            "enabled": false,
+            "focusPoint": [
+              0,
+              0,
+              0
+            ],
+            "focusDistance": 3.880263731745861,
+            "blurNear": 0.5,
+            "blurFar": 0.5
+          }
+        }
+      },
+      "type": "perspective",
+      "perspective": {
+        "znear": 0.019349661710209458,
+        "yfov": 0.7853981633974483
+      }
+    },
+    {
+      "name": "VRCamera",
+      "extras": {
+        "camera": {
+          "source": "sketchfab",
+          "role": "vr",
+          "vr": {
+            "positionSpace": "floor",
+            "floorHeight": -1.1347899376400128,
+            "worldFactor": 0.7404794896703891,
+            "displayFloor": true
+          }
+        }
+      },
+      "type": "perspective",
+      "perspective": {
+        "znear": 0.007404794896703891,
+        "yfov": 0.7853981633974483
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Collada visual scene group",
+      "rotation": [
+        0.7071067966408607,
+        0,
+        0,
+        0.7071067657322341
+      ],
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Jacket_Low",
+      "children": [
+        2
+      ]
+    },
+    {
+      "name": "Group_4",
+      "children": [
+        3
+      ]
+    },
+    {
+      "name": "defaultMaterial",
+      "mesh": 0
+    },
+    {
+      "name": "Sketchfab_model",
+      "rotation": [
+        -0.7071067811865475,
+        0,
+        0,
+        0.7071067811865476
+      ],
+      "children": [
+        0
+      ]
+    },
+    {
+      "name": "InitialViewCamera",
+      "extras": {
+        "camera": {
+          "source": "sketchfab",
+          "role": "initial",
+          "orbit": {
+            "target": [
+              -0.022584274411201477,
+              0.20757121123208688,
+              -0.06302855001547886
+            ],
+            "distance": 3.8699323420418916,
+            "targetNodeName": "InitialViewCamera_Target",
+            "constraints": {
+              "enabled": false,
+              "pan": true,
+              "yaw": {
+                "enabled": false,
+                "min": -3.141593,
+                "max": 3.141593
+              },
+              "pitch": {
+                "enabled": false,
+                "min": -1.555089,
+                "max": 1.555089
+              },
+              "zoom": {
+                "enabled": false,
+                "min": 0,
+                "max": 199.92946221100507
+              }
+            }
+          },
+          "dof": {
+            "enabled": false,
+            "focusPoint": [
+              0,
+              0,
+              0
+            ],
+            "focusDistance": 3.880263731745861,
+            "blurNear": 0.5,
+            "blurFar": 0.5
+          }
+        }
+      },
+      "translation": [
+        -0.022584274411201952,
+        1.4034460893980893,
+        3.6174958750374895
+      ],
+      "rotation": [
+        -0.15643446147441864,
+        0,
+        0,
+        0.9876883625984192
+      ],
+      "camera": 0
+    },
+    {
+      "name": "InitialViewCamera_Target",
+      "extras": {
+        "cameraTarget": {
+          "source": "sketchfab",
+          "role": "initial",
+          "cameraNodeName": "InitialViewCamera"
+        }
+      },
+      "translation": [
+        -0.022584274411201477,
+        0.20757121123208688,
+        -0.06302855001547886
+      ]
+    },
+    {
+      "name": "VRCamera",
+      "extras": {
+        "camera": {
+          "source": "sketchfab",
+          "role": "vr",
+          "vr": {
+            "positionSpace": "floor",
+            "floorHeight": -1.1347899376400128,
+            "worldFactor": 0.7404794896703891,
+            "displayFloor": true
+          }
+        }
+      },
+      "translation": [
+        -0.022584274411201477,
+        -1.1347899376400128,
+        1.7141221946369647
+      ],
+      "camera": 1
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ]
+}
