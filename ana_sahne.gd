@@ -72,12 +72,20 @@ const dolgu_isik_normal: float = 1.6
 const dolgu_isik_uv_orani: float = 0.30
 const uv_mesafe_siniri: float = 0.12
 
+# Telefon titresim ayarlari (muhur gorulunce sag-sol titresir)
+const telefon_titresim_genlik: float = 0.006
+const telefon_titresim_hizi: float = 45.0
+var telefon_baslangic_x: float = 0.0
+var telefon_titresim_zamani: float = 0.0
+
 # .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
 @onready var masa_dugumu: Node3D = $Masa
 @onready var sandalye_noktasi: Marker3D = $SandalyeNoktasi
 @onready var oyuncu_dugumu: CharacterBody3D = $Oyuncu
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
+@onready var telefon_dugumu: StaticBody3D = $Telefon
+@onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
 @onready var muze_muhru_yazisi: Label3D = $Bros/MuzeMuhruYazisi
@@ -141,6 +149,12 @@ func sahne_nesnelerini_hazirla() -> void:
 	cekmece_kapali_z = cekmece_dugumu.position.z
 	cekmece_acik_z = cekmece_kapali_z + 0.40
 
+	# Telefonun .tscn icindeki baslangic X konumunu titresim icin sakla
+	telefon_baslangic_x = telefon_dugumu.position.x
+
+	# Tavan lambasi TavanDolguIsigi'ni kesmesin diye golge atmayi kapat
+	golgeyi_kapat(ust_lamba_dugumu)
+
 	# Masa modelinin dokusunu koruyup roughness degerini ayarla (cekmeceden once)
 	masa_malzemesini_ayarla(masa_dugumu)
 
@@ -162,6 +176,31 @@ func sahne_nesnelerini_hazirla() -> void:
 
 	# Lamba modelinin golge ve malzeme ayarini uygula (konum/olcege dokunma)
 	lamba_malzemesini_ayarla(lamba_modeli)
+
+
+func golgeyi_kapat(dugum: Node) -> void:
+	# Verilen dugumun altindaki tum mesh'lerde golge atmayi kapat
+	for cocuk in dugum.get_children():
+		if cocuk is MeshInstance3D:
+			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
+			mesh_dugumu.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		golgeyi_kapat(cocuk)
+
+
+func _process(delta: float) -> void:
+	# Muze brosunde muhur goruldugunde telefon karar verilene kadar sag-sol titresin
+	if telefon_dugumu == null:
+		return
+	if bros_masada and muhur_goruldu and karar == "" and not telefon_paneli_acik and not vardiya_bitti:
+		telefon_titresim_zamani += delta
+		# 1.2 saniye titreyip 1.0 saniye durarak calisiyor hissi ver
+		if fmod(telefon_titresim_zamani, 2.2) < 1.2:
+			telefon_dugumu.position.x = telefon_baslangic_x + sin(telefon_titresim_zamani * telefon_titresim_hizi) * telefon_titresim_genlik
+		else:
+			telefon_dugumu.position.x = telefon_baslangic_x
+	elif telefon_titresim_zamani > 0.0:
+		telefon_dugumu.position.x = telefon_baslangic_x
+		telefon_titresim_zamani = 0.0
 
 
 func masa_malzemesini_ayarla(dugum: Node) -> void:

@@ -239,13 +239,31 @@ func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
 	return null
 
 
+func meshleri_topla(dugum: Node, liste: Array[MeshInstance3D]) -> void:
+	# Alt agactaki tum MeshInstance3D dugumlerini guvenli sekilde topla (.glb dahil)
+	for cocuk in dugum.get_children():
+		if cocuk is MeshInstance3D:
+			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
+			liste.append(mesh_dugumu)
+		meshleri_topla(cocuk, liste)
+
+
 func vurguyu_temizle() -> void:
-	# Vurgulanan nesnenin malzemelerini eski haline dondur
+	# Vurgulanan nesnenin malzemelerini (override veya yuzey kopyasi) eski haline dondur
 	for kayit in eski_emisyonlar:
-		var malzeme: StandardMaterial3D = kayit["malzeme"]
-		if malzeme != null:
-			malzeme.emission_enabled = kayit["acik"]
-			malzeme.emission = kayit["renk"]
+		var tur: String = str(kayit.get("tur", ""))
+		if tur == "override":
+			var malzeme: BaseMaterial3D = kayit.get("malzeme") as BaseMaterial3D
+			if malzeme != null:
+				malzeme.emission_enabled = bool(kayit.get("acik", false))
+				malzeme.emission = kayit.get("renk", Color.BLACK)
+				malzeme.emission_energy_multiplier = float(kayit.get("enerji", 1.0))
+		elif tur == "yuzey":
+			var mesh_dugumu: MeshInstance3D = kayit.get("mesh") as MeshInstance3D
+			var yuzey_indeks: int = int(kayit.get("yuzey", 0))
+			var eski_malzeme: Material = kayit.get("eski_malzeme") as Material
+			if mesh_dugumu != null:
+				mesh_dugumu.set_surface_override_material(yuzey_indeks, eski_malzeme)
 	eski_emisyonlar.clear()
 	vurgulu_nesne = null
 
@@ -257,18 +275,43 @@ func vurgu_guncelle(nesne: Node3D) -> void:
 	vurguyu_temizle()
 	if nesne == null:
 		return
-	# Yeni nesnenin mesh malzemelerine hafif parlama vurgusu uygula
+	# Yeni nesnenin tum alt mesh malzemelerine orijinal dokuyu koruyan hafif vurgu uygula
 	vurgulu_nesne = nesne
-	for cocuk in nesne.get_children():
-		if cocuk is MeshInstance3D and cocuk.material_override is StandardMaterial3D:
-			var malzeme: StandardMaterial3D = cocuk.material_override
+	var mesh_listesi: Array[MeshInstance3D] = []
+	meshleri_topla(nesne, mesh_listesi)
+	for mesh_dugumu in mesh_listesi:
+		if mesh_dugumu.material_override is BaseMaterial3D:
+			var malzeme: BaseMaterial3D = mesh_dugumu.material_override as BaseMaterial3D
 			eski_emisyonlar.append({
+				"tur": "override",
 				"malzeme": malzeme,
 				"acik": malzeme.emission_enabled,
 				"renk": malzeme.emission,
+				"enerji": malzeme.emission_energy_multiplier,
 			})
 			malzeme.emission_enabled = true
 			malzeme.emission = Color(0.32, 0.26, 0.14)
+		elif mesh_dugumu.mesh != null:
+			for i in range(mesh_dugumu.mesh.get_surface_count()):
+				var mevcut_malzeme: Material = mesh_dugumu.get_active_material(i)
+				if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
+					var eski_yuzey: Material = mesh_dugumu.get_surface_override_material(i)
+					var kopya_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
+					if kopya_malzeme != null:
+						kopya_malzeme.emission_enabled = true
+						kopya_malzeme.emission = Color(0.28, 0.23, 0.14)
+						kopya_malzeme.emission_energy_multiplier = 0.28
+						# Doku varsa emisyonu dokudan carp ki orijinal doku bozulmasin
+						if kopya_malzeme.albedo_texture != null:
+							kopya_malzeme.emission_texture = kopya_malzeme.albedo_texture
+							kopya_malzeme.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+						eski_emisyonlar.append({
+							"tur": "yuzey",
+							"mesh": mesh_dugumu,
+							"yuzey": i,
+							"eski_malzeme": eski_yuzey,
+						})
+						mesh_dugumu.set_surface_override_material(i, kopya_malzeme)
 
 
 func inceleme_baslat(nesne: Node3D) -> void:
