@@ -11,14 +11,16 @@
 [ext_resource type="PackedScene" uid="uid://c0in66vy40vla" path="res://modeller/corkboard.glb" id="10_pano"]
 [ext_resource type="PackedScene" uid="uid://c35ehj74g4wty" path="res://modeller/askilik.glb" id="11_askilik"]
 [ext_resource type="PackedScene" uid="uid://det85ujbtwur8" path="res://modeller/üst lamba.glb" id="12_ust_lamba"]
-[ext_resource type="Texture2D" path="res://gorseller/duvar_siva.jpeg" id="13_duvar_siva"]
-[ext_resource type="Texture2D" path="res://gorseller/duvar_ahsap.jpeg" id="14_duvar_ahsap"]
-[ext_resource type="Texture2D" path="res://gorseller/gar_arkaplan.jpeg" id="15_gar_arkaplan"]
-[ext_resource type="PackedScene" path="res://modeller/power_switch.glb" id="16_salter"]
-[ext_resource type="PackedScene" path="res://modeller/ziyaretci_yurume.fbx" id="17_ziyaretci"]
-[ext_resource type="PackedScene" path="res://modeller/brooch.glb" id="18_bros"]
-[ext_resource type="Texture2D" path="res://gorseller/muze_muhru.png" id="19_muze_muhru"]
-[ext_resource type="PackedScene" path="res://modeller/uv_flashlight.glb" id="20_uv_fener"]
+[ext_resource type="Texture2D" uid="uid://bw801qe5uy0np" path="res://gorseller/duvar_siva.jpeg" id="13_duvar_siva"]
+[ext_resource type="Texture2D" uid="uid://djhepx51nj17e" path="res://gorseller/duvar_ahsap.jpeg" id="14_duvar_ahsap"]
+[ext_resource type="Texture2D" uid="uid://7eqp5kx0uwwc" path="res://gorseller/gar_arkaplan.jpeg" id="15_gar_arkaplan"]
+[ext_resource type="PackedScene" uid="uid://dihtt2g0hvlqg" path="res://modeller/power_switch.glb" id="16_salter"]
+[ext_resource type="PackedScene" uid="uid://dyjnog51od1kl" path="res://modeller/ziyaretci_yurume.fbx" id="17_ziyaretci"]
+[ext_resource type="PackedScene" uid="uid://cfrepxay1pava" path="res://modeller/brooch.glb" id="18_bros"]
+[ext_resource type="Texture2D" uid="uid://cvu0e3bk48j51" path="res://gorseller/muze_muhru.png" id="19_muze_muhru"]
+[ext_resource type="PackedScene" uid="uid://bcanhthi8uj3r" path="res://modeller/uv_flashlight.glb" id="20_uv_fener"]
+[ext_resource type="PackedScene" uid="uid://dukph4mqeko72" path="res://modeller/dolap.glb" id="21_dolap"]
+[ext_resource type="PackedScene" uid="uid://c35m822kiik6m" path="res://modeller/trenckot_aski/Hanging_Jacket.gltf" id="22_trenckot"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
@@ -105,6 +107,50 @@ size = Vector3(1.5, 1.2, 0.15)
 material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(1.5, 1.2, 0.15)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pencere_cerceve"]
+albedo_color = Color(0.16, 0.11, 0.08, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="BoxMesh_cerceve_ust"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(2.08, 0.07, 0.19)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cerceve_yan"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(0.07, 1.24, 0.19)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pencere_pervaz"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(2.16, 0.07, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gar_arkaplan"]
+shading_mode = 0
+albedo_color = Color(0.86, 0.89, 0.94, 1)
+albedo_texture = ExtResource("15_gar_arkaplan")
+
+[sub_resource type="QuadMesh" id="QuadMesh_gar_arkaplan"]
+material = SubResource("StandardMaterial3D_gar_arkaplan")
+size = Vector2(11.4, 6.4)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_yagmur"]
+particle_flag_align_y = true
+emission_shape = 3
+emission_box_extents = Vector3(1.4, 0.15, 0.35)
+direction = Vector3(0.22, -1, 0)
+spread = 3.0
+initial_velocity_min = 4.2
+initial_velocity_max = 5.4
+gravity = Vector3(0.4, -4, 0)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yagmur"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.62, 0.74, 0.9, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_yagmur_damlasi"]
+material = SubResource("StandardMaterial3D_yagmur")
+size = Vector3(0.004, 0.24, 0.004)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_zemin_tavan"]
 size = Vector3(5, 0.1, 4.4)
 
@@ -166,56 +212,15 @@ size = Vector3(0.32, 0.02, 0.44)
 [sub_resource type="BoxShape3D" id="BoxShape3D_fener"]
 size = Vector3(0.22, 0.08, 0.08)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pencere_cerceve"]
-albedo_color = Color(0.16, 0.11, 0.08, 1)
-roughness = 0.65
-
-[sub_resource type="BoxMesh" id="BoxMesh_cerceve_ust"]
-material = SubResource("StandardMaterial3D_pencere_cerceve")
-size = Vector3(2.08, 0.07, 0.19)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cerceve_yan"]
-material = SubResource("StandardMaterial3D_pencere_cerceve")
-size = Vector3(0.07, 1.24, 0.19)
-
-[sub_resource type="BoxMesh" id="BoxMesh_pencere_pervaz"]
-material = SubResource("StandardMaterial3D_pencere_cerceve")
-size = Vector3(2.16, 0.07, 0.28)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gar_arkaplan"]
-shading_mode = 0
-albedo_color = Color(0.86, 0.89, 0.94, 1)
-albedo_texture = ExtResource("15_gar_arkaplan")
-
-[sub_resource type="QuadMesh" id="QuadMesh_gar_arkaplan"]
-material = SubResource("StandardMaterial3D_gar_arkaplan")
-size = Vector2(11.4, 6.4)
-
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_yagmur"]
-particle_flag_align_y = true
-emission_shape = 3
-emission_box_extents = Vector3(1.4, 0.15, 0.35)
-direction = Vector3(0.22, -1, 0)
-spread = 3.0
-initial_velocity_min = 4.2
-initial_velocity_max = 5.4
-gravity = Vector3(0.4, -4, 0)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yagmur"]
-transparency = 1
-shading_mode = 0
-albedo_color = Color(0.62, 0.74, 0.9, 0.38)
-
-[sub_resource type="BoxMesh" id="BoxMesh_yagmur_damlasi"]
-material = SubResource("StandardMaterial3D_yagmur")
-size = Vector3(0.004, 0.24, 0.004)
-
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
 radius = 0.3
 height = 1.7
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_radyo"]
 size = Vector3(0.34, 0.32, 0.24)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sol_raf"]
+size = Vector3(0.3, 1.91, 1.77)
 
 [node name="AnaSahne" type="Node3D" unique_id=1874516496]
 script = ExtResource("1_ana")
@@ -237,7 +242,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 2.2)
 mesh = SubResource("BoxMesh_arka_duvar")
 
 [node name="SolDuvar" type="MeshInstance3D" parent="Oda" unique_id=686210590]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.5, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4990387, 1.5, -0.00333035)
 mesh = SubResource("BoxMesh_sol_duvar")
 
 [node name="SagDuvar" type="MeshInstance3D" parent="Oda" unique_id=630949164]
@@ -273,11 +278,12 @@ light_energy = 0.45
 omni_range = 4.2
 
 [node name="TrenVagonIsigi" type="SpotLight3D" parent="Oda" unique_id=1900006001]
-transform = Transform3D(-1, 0, 0, 0, 0.984808, 0.173648, 0, 0.173648, -0.984808, -3.2, 1.95, -3.1)
-light_color = Color(1, 0.86, 0.62, 1)
+transform = Transform3D(-1, 0, 0, 0, 0.990268, 0.139173, 0, 0.139173, -0.990268, -2.4, 1.75, -3.1)
+light_color = Color(1, 0.86, 0.6, 1)
 light_energy = 0.0
-spot_range = 7.5
-spot_angle = 38.0
+shadow_enabled = true
+spot_range = 8.0
+spot_angle = 42.0
 
 [node name="PencereCercevesi" type="Node3D" parent="Oda" unique_id=1900005001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
@@ -409,7 +415,7 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_bros")
 
 [node name="BrosModeli" parent="Bros" unique_id=1900006010 instance=ExtResource("18_bros")]
-transform = Transform3D(0.0036, 0, 0, 0, 0.000866, 0.003494, 0, -0.003494, 0.000866, -0.00002, -0.00742, -0.00244)
+transform = Transform3D(0.0036, 0, 0, 0, 0.000866, 0.003494, 0, -0.003494, 0.000866, -2e-05, -0.00742, -0.00244)
 
 [node name="MuzeMuhruQuad" type="MeshInstance3D" parent="Bros" unique_id=1900006011]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.0165, 0)
@@ -535,3 +541,20 @@ transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.6778698, 1.68, -2.128
 
 [node name="UstLamba" parent="Dekor" unique_id=1900003007 instance=ExtResource("12_ust_lamba")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 5.056361, -0.3)
+
+[node name="SolRaf" type="StaticBody3D" parent="Dekor" unique_id=1900007001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.279, 0, -0.35)
+collision_mask = 0
+
+[node name="SolRafModeli" parent="Dekor/SolRaf" unique_id=1900007002 instance=ExtResource("21_dolap")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25090003, 0.17626977, 16.155354)
+
+[node name="SolRafCarpisma" type="CollisionShape3D" parent="Dekor/SolRaf" unique_id=1900007003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.955, 0)
+shape = SubResource("BoxShape3D_sol_raf")
+
+[node name="AskidaTrenckot" type="Node3D" parent="Dekor" unique_id=1900007010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.16, 1.775, -1.93)
+
+[node name="TrenckotModeli" parent="Dekor/AskidaTrenckot" unique_id=1900007011 instance=ExtResource("22_trenckot")]
+transform = Transform3D(0.41, 0, 0, 0, 0.41, 0, 0, 0, 0.41, -0.06457853, -0.623, 0.026000023)

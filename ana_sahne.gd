@@ -11,9 +11,15 @@ const radyo_gecis_suresi: float = 2.0
 const ziyaretci_ses_db: float = 0.0
 const telefon_ses_db: float = -2.0
 const tren_ses_db: float = -3.0
+const salter_ses_db: float = -2.0
+const ui_tik_ses_db: float = -4.0
+const ui_hover_ses_db: float = -14.0
+const ui_hover_pitch: float = 1.18
+const buton_hover_sure: float = 0.10
+const buton_hover_olcek: Vector2 = Vector2(1.04, 1.04)
 const tren_titresim_siddeti: float = 0.0018
 const tren_lamba_dalga_siddeti: float = 0.14
-const tren_vagon_isik_enerji: float = 1.8
+const tren_vagon_isik_enerji: float = 1.7
 
 # Ortak noir UI renk paleti (yeni logodan)
 const renk_panel_arka: Color = Color(0.075, 0.10, 0.135, 0.90)
@@ -116,8 +122,8 @@ const dolgu_isik_normal: float = 1.6
 const dolgu_isik_uv_orani: float = 0.30
 const uv_mesafe_siniri: float = 0.14
 const uv_piksel_yaricap: float = 160.0
-const uv_belirme_suresi: float = 0.8
-const uv_solma_suresi: float = 0.45
+const uv_belirme_suresi: float = 0.35
+const uv_solma_suresi: float = 0.25
 const uv_arka_yuz_esik: float = 0.2
 
 # Telefon titresim ayarlari (muhur gorulunce sag-sol titresir)
@@ -182,6 +188,10 @@ var telefon_zil_sesi: AudioStreamPlayer
 var telefon_caliyor: bool = false
 var tren_sesi: AudioStreamPlayer
 var tren_ses_tween: Tween = null
+var salter_sesi: AudioStreamPlayer = null
+var ui_tik_sesi: AudioStreamPlayer = null
+var ui_hover_sesi: AudioStreamPlayer = null
+var buton_tweenleri: Dictionary = {}
 var yagmur_fade_tween: Tween = null
 var muze_muhru_malzeme: StandardMaterial3D = null
 var masa_lambasi_normal_enerji: float = 7.5
@@ -364,6 +374,9 @@ func _process(delta: float) -> void:
 	# Disaridan gecen treni, sesini ve kamera/lamba titresimini guncelle
 	treni_guncelle(delta)
 
+	# Muze muhru yalnizca UV tam ustune tutuldukca gorunsun, gidince yumusakca solsun
+	uv_muhru_guncelle(delta)
+
 
 func efekt_seslerini_kur() -> void:
 	# Ziyaretci seslendirme oynaticisi ve ses dosyalari (.mp3)
@@ -391,6 +404,55 @@ func efekt_seslerini_kur() -> void:
 	if tren_akisi != null:
 		tren_sesi.stream = tren_akisi
 	add_child(tren_sesi)
+
+	# Salter indirme sesi oynaticisi (.wav)
+	salter_sesi = AudioStreamPlayer.new()
+	salter_sesi.name = "SalterSesi"
+	salter_sesi.volume_db = salter_ses_db
+	var salter_akisi: AudioStream = load("res://sesler/salter_sesi.wav") as AudioStream
+	if salter_akisi != null:
+		salter_sesi.stream = salter_akisi
+	add_child(salter_sesi)
+
+	# UI buton tiklama sesi oynaticisi (.wav)
+	ui_tik_sesi = AudioStreamPlayer.new()
+	ui_tik_sesi.name = "UiTikSesi"
+	ui_tik_sesi.volume_db = ui_tik_ses_db
+	var ui_akisi: AudioStream = load("res://sesler/ui_tik.wav") as AudioStream
+	if ui_akisi != null:
+		ui_tik_sesi.stream = ui_akisi
+	add_child(ui_tik_sesi)
+
+	# Ayri hover dosyasi olmadigi icin ayni sesi daha kisik ve hafif tiz cal
+	ui_hover_sesi = AudioStreamPlayer.new()
+	ui_hover_sesi.name = "UiHoverSesi"
+	ui_hover_sesi.volume_db = ui_hover_ses_db
+	ui_hover_sesi.pitch_scale = ui_hover_pitch
+	if ui_akisi != null:
+		ui_hover_sesi.stream = ui_akisi
+	add_child(ui_hover_sesi)
+
+
+func salter_sesi_cal() -> void:
+	# Salter kolu asagi inerken salter sesini cal
+	if salter_sesi != null and salter_sesi.stream != null:
+		salter_sesi.stop()
+		salter_sesi.play()
+
+
+func ui_tik_sesi_cal() -> void:
+	# Her UI buton tiklamasinda kisa tik sesini cal
+	if ui_tik_sesi != null and ui_tik_sesi.stream != null:
+		ui_tik_sesi.stop()
+		ui_tik_sesi.play()
+
+
+func ui_hover_sesi_cal() -> void:
+	# Fare UI butonunun ustune geldiginde kisik ve hafif tiz sesi cal
+	if ui_hover_sesi != null and ui_hover_sesi.stream != null:
+		ui_hover_sesi.stop()
+		ui_hover_sesi.pitch_scale = ui_hover_pitch
+		ui_hover_sesi.play()
 
 
 func ziyaretci_sesi_cal(akis: AudioStream) -> void:
@@ -443,7 +505,7 @@ func treni_sifirla() -> void:
 		tren_sesi.volume_db = tren_ses_db
 	if tren_vagon_isigi != null:
 		tren_vagon_isigi.light_energy = 0.0
-		tren_vagon_isigi.position.x = -3.2
+		tren_vagon_isigi.position.x = -2.4
 	if kamera_dugumu != null:
 		kamera_dugumu.h_offset = 0.0
 		kamera_dugumu.v_offset = 0.0
@@ -469,16 +531,21 @@ func treni_guncelle(delta: float) -> void:
 	var oran: float = clampf(tren_gecis_zamani / tren_gecis_suresi, 0.0, 1.0)
 	var siddet: float = sin(oran * PI)
 	if kamera_dugumu != null:
-		var titreme_x: float = sin(tren_gecis_zamani * 48.0) * tren_titresim_siddeti * siddet
-		var titreme_y: float = cos(tren_gecis_zamani * 61.0) * tren_titresim_siddeti * siddet * 0.7
-		kamera_dugumu.h_offset = titreme_x
-		kamera_dugumu.v_offset = titreme_y
+		# 3D inceleme modundayken incelenen esya sallanmasin (ofsetler 0.0 kalsin)
+		if kamera_dugumu.inceleme_modu:
+			kamera_dugumu.h_offset = 0.0
+			kamera_dugumu.v_offset = 0.0
+		else:
+			var titreme_x: float = sin(tren_gecis_zamani * 48.0) * tren_titresim_siddeti * siddet
+			var titreme_y: float = cos(tren_gecis_zamani * 61.0) * tren_titresim_siddeti * siddet * 0.7
+			kamera_dugumu.h_offset = titreme_x
+			kamera_dugumu.v_offset = titreme_y
 	if masa_lambasi_isigi != null:
 		var dalga: float = sin(tren_gecis_zamani * 33.0) * tren_lamba_dalga_siddeti * siddet
 		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji + dalga
 	if tren_vagon_isigi != null:
 		# Vagon camlari gibi pencereden soldan saga 4 kesik parilti ile kay
-		tren_vagon_isigi.position.x = lerpf(-3.2, 3.2, oran)
+		tren_vagon_isigi.position.x = lerpf(-2.4, 2.4, oran)
 		var pencere_darbe: float = pow(maxf(0.0, sin(oran * PI * 4.0)), 1.6)
 		tren_vagon_isigi.light_energy = tren_vagon_isik_enerji * pencere_darbe * siddet
 
@@ -488,7 +555,7 @@ func treni_guncelle(delta: float) -> void:
 		tren_gecis_zamani = 0.0
 		if tren_vagon_isigi != null:
 			tren_vagon_isigi.light_energy = 0.0
-			tren_vagon_isigi.position.x = -3.2
+			tren_vagon_isigi.position.x = -2.4
 		if kamera_dugumu != null:
 			kamera_dugumu.h_offset = 0.0
 			kamera_dugumu.v_offset = 0.0
@@ -586,22 +653,22 @@ func bros_malzemesini_ayarla(dugum: Node) -> void:
 						var yeni_mat: BaseMaterial3D = mevcut_mat.duplicate() as BaseMaterial3D
 						if yeni_mat != null:
 							var mat_adi: String = yeni_mat.resource_name.to_lower()
-							# Saf metal (1.0) ve roughness 0.0 karanlik ortamda siyah yansiyor
+							# Gercekci metal golgelendirme ve kabartma icin per-pixel shading zorunlu
+							yeni_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 							if mat_adi.contains("green") or (yeni_mat.albedo_color.get_luminance() < 0.20 and yeni_mat.albedo_color.g > yeni_mat.albedo_color.r):
-								yeni_mat.metallic = 0.18
-								yeni_mat.roughness = 0.46
-								yeni_mat.albedo_color = Color(0.16, 0.50, 0.28, 1.0)
+								yeni_mat.metallic = 0.62
+								yeni_mat.roughness = 0.34
+								if yeni_mat.albedo_texture == null:
+									yeni_mat.albedo_color = Color(0.16, 0.48, 0.28, 1.0)
 							else:
-								yeni_mat.metallic = minf(yeni_mat.metallic, 0.32)
-								yeni_mat.roughness = 0.50
-								if yeni_mat.albedo_texture != null:
-									yeni_mat.albedo_color = Color(1.0, 0.94, 0.82, 1.0)
-								else:
-									yeni_mat.albedo_color = Color(1.0, 0.82, 0.46, 1.0)
-							# Kenar ve oymalarin secilmesi icin hafif rim isigi ac
+								yeni_mat.metallic = 0.65
+								yeni_mat.roughness = 0.35
+								# Dokuyu koruyarak zengin antik pirinc/altin tonuna ayarla
+								yeni_mat.albedo_color = Color(0.92, 0.80, 0.56, 1.0)
+							# Kenar ve oymalarin secilmesi icin cok hafif rim isigi ac
 							yeni_mat.rim_enabled = true
-							yeni_mat.rim = 0.25
-							yeni_mat.rim_tint = 0.35
+							yeni_mat.rim = 0.20
+							yeni_mat.rim_tint = 0.40
 							mesh_dugumu.set_surface_override_material(i, yeni_mat)
 		bros_malzemesini_ayarla(cocuk)
 
@@ -1041,20 +1108,26 @@ func belge_stili_olustur(arka_renk: Color, ic_bosluk_x: float, ic_bosluk_y: floa
 	return stil
 
 
-func uv_slot_stili_olustur(secili: bool) -> StyleBoxFlat:
+func uv_slot_stili_olustur(secili: bool, uzerinde: bool = false) -> StyleBoxFlat:
 	# UV slotu: normalde koyu arduvaz + pirinc cerceve, aktifken UV moru vurgu
 	var stil: StyleBoxFlat = StyleBoxFlat.new()
-	stil.bg_color = Color(0.16, 0.11, 0.26, 0.92) if secili else renk_panel_arka
+	if secili:
+		stil.bg_color = Color(0.21, 0.14, 0.34, 0.96) if uzerinde else Color(0.16, 0.11, 0.26, 0.92)
+	else:
+		stil.bg_color = Color(0.13, 0.17, 0.23, 0.96) if uzerinde else renk_panel_arka
 	stil.corner_radius_top_left = 4
 	stil.corner_radius_top_right = 4
 	stil.corner_radius_bottom_left = 4
 	stil.corner_radius_bottom_right = 4
-	var kenar_kalinligi: int = 2 if secili else 1
+	var kenar_kalinligi: int = 2 if (secili or uzerinde) else 1
 	stil.border_width_left = kenar_kalinligi
 	stil.border_width_top = kenar_kalinligi
 	stil.border_width_right = kenar_kalinligi
 	stil.border_width_bottom = kenar_kalinligi
-	stil.border_color = renk_uv_mor if secili else Color(0.83, 0.61, 0.29, 0.72)
+	if secili:
+		stil.border_color = Color(0.72, 0.56, 1.0, 1.0) if uzerinde else renk_uv_mor
+	else:
+		stil.border_color = renk_pirinc if uzerinde else Color(0.83, 0.61, 0.29, 0.72)
 	return stil
 
 
@@ -1085,6 +1158,60 @@ func butonu_noir_yap(buton: Button, font_boyut: int = 15) -> void:
 	buton.add_theme_font_size_override("font_size", font_boyut)
 	if font_alt_baslik != null:
 		buton.add_theme_font_override("font", font_alt_baslik)
+	buton_etkilesimi_bagla(buton)
+
+
+func buton_etkilesimi_bagla(buton: Button) -> void:
+	# Tum UI butonlarina ortak tik sesi ve yumusak hover buyume hareketi bagla
+	if buton == null:
+		return
+	if not buton.pressed.is_connected(ui_tik_sesi_cal):
+		buton.pressed.connect(ui_tik_sesi_cal)
+	var hover_basla_cagri: Callable = buton_hover_basla.bind(buton)
+	if not buton.mouse_entered.is_connected(hover_basla_cagri):
+		buton.mouse_entered.connect(hover_basla_cagri)
+	var hover_bitir_cagri: Callable = buton_hover_bitir.bind(buton)
+	if not buton.mouse_exited.is_connected(hover_bitir_cagri):
+		buton.mouse_exited.connect(hover_bitir_cagri)
+
+
+func buton_hover_basla(buton: Button) -> void:
+	# Fare butonun ustune gelince hafif tiz hover sesi ve 0.10 sn olcek/parlama gecisi
+	if buton == null or not is_instance_valid(buton):
+		return
+	ui_hover_sesi_cal()
+	buton.pivot_offset = buton.size * 0.5
+	var kimlik: int = buton.get_instance_id()
+	if buton_tweenleri.has(kimlik):
+		var eski_tween: Tween = buton_tweenleri[kimlik] as Tween
+		if eski_tween != null and eski_tween.is_valid():
+			eski_tween.kill()
+	var yeni_tween: Tween = create_tween()
+	yeni_tween.set_parallel(true)
+	yeni_tween.set_trans(Tween.TRANS_SINE)
+	yeni_tween.set_ease(Tween.EASE_OUT)
+	yeni_tween.tween_property(buton, "scale", buton_hover_olcek, buton_hover_sure)
+	yeni_tween.tween_property(buton, "modulate", Color(1.12, 1.09, 1.04, 1.0), buton_hover_sure)
+	buton_tweenleri[kimlik] = yeni_tween
+
+
+func buton_hover_bitir(buton: Button) -> void:
+	# Fare butondan cikinca 0.10 sn icinde eski boyut ve rengine don
+	if buton == null or not is_instance_valid(buton):
+		return
+	buton.pivot_offset = buton.size * 0.5
+	var kimlik: int = buton.get_instance_id()
+	if buton_tweenleri.has(kimlik):
+		var eski_tween: Tween = buton_tweenleri[kimlik] as Tween
+		if eski_tween != null and eski_tween.is_valid():
+			eski_tween.kill()
+	var yeni_tween: Tween = create_tween()
+	yeni_tween.set_parallel(true)
+	yeni_tween.set_trans(Tween.TRANS_SINE)
+	yeni_tween.set_ease(Tween.EASE_OUT)
+	yeni_tween.tween_property(buton, "scale", Vector2.ONE, buton_hover_sure)
+	yeni_tween.tween_property(buton, "modulate", Color(1.0, 1.0, 1.0, 1.0), buton_hover_sure)
+	buton_tweenleri[kimlik] = yeni_tween
 
 
 func ana_menu_blur_materyali_olustur() -> ShaderMaterial:
@@ -1216,11 +1343,13 @@ func arayuz_kur() -> Dictionary:
 	uv_slotu.offset_right = 32.0
 	uv_slotu.offset_bottom = -20.0
 	uv_slotu.visible = false
-	var bos_stil: StyleBoxFlat = uv_slot_stili_olustur(false)
+	var bos_stil: StyleBoxFlat = uv_slot_stili_olustur(false, false)
+	var bos_hover_stil: StyleBoxFlat = uv_slot_stili_olustur(false, true)
 	uv_slotu.add_theme_stylebox_override("normal", bos_stil)
-	uv_slotu.add_theme_stylebox_override("hover", bos_stil)
-	uv_slotu.add_theme_stylebox_override("pressed", bos_stil)
+	uv_slotu.add_theme_stylebox_override("hover", bos_hover_stil)
+	uv_slotu.add_theme_stylebox_override("pressed", bos_hover_stil)
 	uv_slotu.pressed.connect(uv_slotu_tiklandi)
+	buton_etkilesimi_bagla(uv_slotu)
 	inceleme_paneli.add_child(uv_slotu)
 
 	# UV slotunun icinde mor fener simgesi ve "UV" yazisi
@@ -1921,31 +2050,50 @@ func uv_ayarla(acik: bool) -> void:
 	# UV slotunun gorunumunu, halkayi ve dolgu isigi parlakligini guncelle
 	uv_acik = acik
 	if uv_slotu != null:
-		var stil: StyleBoxFlat = uv_slot_stili_olustur(acik)
-		uv_slotu.add_theme_stylebox_override("normal", stil)
-		uv_slotu.add_theme_stylebox_override("hover", stil)
-		uv_slotu.add_theme_stylebox_override("pressed", stil)
+		var normal_stil: StyleBoxFlat = uv_slot_stili_olustur(acik, false)
+		var hover_stil: StyleBoxFlat = uv_slot_stili_olustur(acik, true)
+		uv_slotu.add_theme_stylebox_override("normal", normal_stil)
+		uv_slotu.add_theme_stylebox_override("hover", hover_stil)
+		uv_slotu.add_theme_stylebox_override("pressed", hover_stil)
 	if uv_halkasi != null:
 		uv_halkasi.visible = acik
 	if kamera_dugumu != null and kamera_dugumu.has_method("inceleme_isik_orani_ayarla"):
 		kamera_dugumu.call("inceleme_isik_orani_ayarla", dolgu_isik_uv_orani if acik else 1.0)
-	if not acik:
-		if uv_isigi != null:
-			uv_isigi.visible = false
-		if muhur_kesfedildi:
-			# Kesfedilen muhur UV kapatilsa da brosun arkasinda gorunur kalsin
-			if muze_muhru_quad != null:
-				muze_muhru_quad.visible = true
-			if muze_muhru_malzeme != null:
-				muze_muhru_malzeme.albedo_color.a = 1.0
-		else:
-			if muze_muhru_quad != null:
-				muze_muhru_quad.visible = false
-			if muze_muhru_malzeme != null:
-				muze_muhru_malzeme.albedo_color.a = 0.0
+	if not acik and uv_isigi != null:
+		uv_isigi.visible = false
+	# Muhur alfasinin 0.0'a solmasi _process icindeki uv_muhru_guncelle ile yumusakca yapilir
 
 
-func _physics_process(delta: float) -> void:
+func uv_muhru_guncelle(delta: float) -> void:
+	# Muhur sadece UV tam arka yuzdeki muhre tutuldukca gorunsun, aksi halde solup gizlensin
+	if muze_muhru_quad == null or muze_muhru_malzeme == null:
+		return
+
+	var muhur_aydinlaniyor: bool = false
+	if uv_acik and kamera_dugumu != null and kamera_dugumu.inceleme_modu and kamera_dugumu.incelenen_nesne == bros_dugumu:
+		var muhur_normali: Vector3 = muze_muhru_quad.global_transform.basis.z.normalized()
+		var kameraya_yon: Vector3 = (kamera_dugumu.global_position - muze_muhru_quad.global_position).normalized()
+		if muhur_normali.dot(kameraya_yon) > uv_arka_yuz_esik and not kamera_dugumu.is_position_behind(muze_muhru_quad.global_position):
+			var fare_konumu: Vector2 = get_viewport().get_mouse_position()
+			var muhur_ekran: Vector2 = kamera_dugumu.unproject_position(muze_muhru_quad.global_position)
+			if fare_konumu.distance_to(muhur_ekran) <= uv_piksel_yaricap:
+				muhur_aydinlaniyor = true
+
+	if muhur_aydinlaniyor:
+		var yeni_alfa: float = minf(1.0, muze_muhru_malzeme.albedo_color.a + delta / uv_belirme_suresi)
+		muze_muhru_malzeme.albedo_color.a = yeni_alfa
+		muze_muhru_quad.visible = yeni_alfa > 0.01
+		# Tek seferlik kesif tetigi: sonradan UV cekilse bile true kalir
+		if not muhur_kesfedildi and yeni_alfa >= 0.7:
+			muhur_kesfedildi = true
+			muhur_goruldu = true
+	else:
+		var dusen_alfa: float = maxf(0.0, muze_muhru_malzeme.albedo_color.a - delta / uv_solma_suresi)
+		muze_muhru_malzeme.albedo_color.a = dusen_alfa
+		muze_muhru_quad.visible = dusen_alfa > 0.01
+
+
+func _physics_process(_delta: float) -> void:
 	# UV sadece inceleme modunda seciliyken calisir
 	if not uv_acik or kamera_dugumu == null or not kamera_dugumu.inceleme_modu or kamera_dugumu.incelenen_nesne == null:
 		if uv_isigi != null:
@@ -1971,41 +2119,17 @@ func _physics_process(delta: float) -> void:
 		uv_isigi.global_position = carpisma_noktasi + yuzey_normali * 0.03
 		uv_isigi.visible = true
 	else:
-		# Fare esyanin disindaysa isigi once gizle (bros muhur kontrolu asagida ayri calisir)
 		uv_isigi.visible = false
 
-	# Brosta arka yuz kameraya donukken ekran mesafesiyle guvenilir muhur tespiti yap
-	if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_quad != null and muze_muhru_malzeme != null:
+	# Brosta fare kenarda kalsa bile arka yuzdeki muhre yakinsa mor isik yansin
+	if kamera_dugumu.incelenen_nesne == bros_dugumu and not uv_isigi.visible and muze_muhru_quad != null:
 		var muhur_normali: Vector3 = muze_muhru_quad.global_transform.basis.z.normalized()
 		var kameraya_yon: Vector3 = (kamera_dugumu.global_position - muze_muhru_quad.global_position).normalized()
-		var arka_yuz_gorunuyor: bool = muhur_normali.dot(kameraya_yon) > uv_arka_yuz_esik
-
-		var isik_uzerinde: bool = false
-		if arka_yuz_gorunuyor and not kamera_dugumu.is_position_behind(muze_muhru_quad.global_position):
+		if muhur_normali.dot(kameraya_yon) > uv_arka_yuz_esik and not kamera_dugumu.is_position_behind(muze_muhru_quad.global_position):
 			var muhur_ekran: Vector2 = kamera_dugumu.unproject_position(muze_muhru_quad.global_position)
 			if fare_konumu.distance_to(muhur_ekran) <= uv_piksel_yaricap:
-				isik_uzerinde = true
-
-		# Fare kenarda kalsa bile muhur uzerindeyken mor isik yansin
-		if isik_uzerinde and not uv_isigi.visible:
-			uv_isigi.global_position = muze_muhru_quad.global_position + muhur_normali * 0.03
-			uv_isigi.visible = true
-
-		if isik_uzerinde:
-			var yeni_alfa: float = minf(1.0, muze_muhru_malzeme.albedo_color.a + delta / uv_belirme_suresi)
-			muze_muhru_malzeme.albedo_color.a = yeni_alfa
-			muze_muhru_quad.visible = yeni_alfa > 0.01
-			# Alfa 0.7'ye ulastiginda muhur kesfedilmis sayilir ve telefon calmaya baslar
-			if yeni_alfa >= 0.7:
-				muhur_kesfedildi = true
-				muhur_goruldu = true
-		elif muhur_kesfedildi:
-			muze_muhru_malzeme.albedo_color.a = 1.0
-			muze_muhru_quad.visible = true
-		else:
-			var dusen_alfa: float = maxf(0.0, muze_muhru_malzeme.albedo_color.a - delta / uv_solma_suresi)
-			muze_muhru_malzeme.albedo_color.a = dusen_alfa
-			muze_muhru_quad.visible = dusen_alfa > 0.01
+				uv_isigi.global_position = muze_muhru_quad.global_position + muhur_normali * 0.03
+				uv_isigi.visible = true
 
 
 func bros_gecikmeli_getir() -> void:
@@ -2085,6 +2209,9 @@ func salter_tiklaninca() -> void:
 		diyalog_paneli.visible = false
 	if gorevli_notu_paneli != null:
 		gorevli_notu_paneli.visible = false
+
+	# Salter kolu asagi inerken salter sesini cal
+	salter_sesi_cal()
 
 	# Salter kolunu 0.35 saniyede asagi indir (gercekci model animasyonu veya egim yedegi)
 	if salter_anim_oynatici != null and salter_anim_adi != "":
@@ -2286,6 +2413,11 @@ func oyunu_yeniden_baslat() -> void:
 	if gazete_tween != null and gazete_tween.is_valid():
 		gazete_tween.kill()
 		gazete_tween = null
+	for tween_oge in buton_tweenleri.values():
+		var b_tween: Tween = tween_oge as Tween
+		if b_tween != null and b_tween.is_valid():
+			b_tween.kill()
+	buton_tweenleri.clear()
 	# Ana ekran ve ihbarnameyi atlayip dogrudan oyuna donmek icin isaret birak
 	get_tree().root.set_meta("ana_ekrani_atla", true)
 	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (sesler tek kopya devam eder)
