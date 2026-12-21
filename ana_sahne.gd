@@ -21,7 +21,12 @@ const buton_hover_sure: float = 0.10
 const buton_hover_olcek: Vector2 = Vector2(1.04, 1.04)
 const tren_titresim_siddeti: float = 0.0018
 const tren_lamba_dalga_siddeti: float = 0.14
-const tren_vagon_isik_enerji: float = 1.7
+const tren_vagon_isik_enerji: float = 2.4
+const tren_vagon_x_baslangic: float = -1.15
+const tren_vagon_x_bitis: float = 1.15
+const gazete_buton_gecikme: float = 5.0
+const logo_nefes_suresi: float = 2.8
+const logo_nefes_olcek: Vector2 = Vector2(1.028, 1.028)
 
 # Ortak noir UI renk paleti (yeni logodan)
 const renk_panel_arka: Color = Color(0.075, 0.10, 0.135, 0.90)
@@ -223,8 +228,13 @@ var gazete_paneli: PanelContainer
 var gazete_manset: Label
 var gazete_altyazi: Label
 var gazete_tween: Tween = null
+var gazete_yeniden_butonu: Button = null
+var gazete_buton_tween: Tween = null
 var ana_ekran: ColorRect
 var ana_ekran_gecis_suruyor: bool = false
+var ana_menu_logo: TextureRect = null
+var logo_nefes_tween: Tween = null
+var bros_altin_normal_dokusu: NoiseTexture2D = null
 var acilis_arka_plan: ColorRect
 var ihbarname_paneli: PanelContainer
 
@@ -258,6 +268,7 @@ func _ready() -> void:
 		ana_ekran.visible = true
 		if kamera_dugumu != null:
 			kamera_dugumu.kilitle(true)
+		logo_nefes_animasyonunu_baslat.call_deferred()
 
 
 func sahne_nesnelerini_hazirla() -> void:
@@ -531,7 +542,7 @@ func treni_sifirla() -> void:
 		tren_sesi.volume_db = tren_ses_db
 	if tren_vagon_isigi != null:
 		tren_vagon_isigi.light_energy = 0.0
-		tren_vagon_isigi.position.x = -2.4
+		tren_vagon_isigi.position.x = tren_vagon_x_baslangic
 	if kamera_dugumu != null:
 		kamera_dugumu.h_offset = 0.0
 		kamera_dugumu.v_offset = 0.0
@@ -571,7 +582,7 @@ func treni_guncelle(delta: float) -> void:
 		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji + dalga
 	if tren_vagon_isigi != null:
 		# Vagon camlari gibi pencereden soldan saga 4 kesik parilti ile kay
-		tren_vagon_isigi.position.x = lerpf(-2.4, 2.4, oran)
+		tren_vagon_isigi.position.x = lerpf(tren_vagon_x_baslangic, tren_vagon_x_bitis, oran)
 		var pencere_darbe: float = pow(maxf(0.0, sin(oran * PI * 4.0)), 1.6)
 		tren_vagon_isigi.light_energy = tren_vagon_isik_enerji * pencere_darbe * siddet
 
@@ -581,7 +592,7 @@ func treni_guncelle(delta: float) -> void:
 		tren_gecis_zamani = 0.0
 		if tren_vagon_isigi != null:
 			tren_vagon_isigi.light_energy = 0.0
-			tren_vagon_isigi.position.x = -2.4
+			tren_vagon_isigi.position.x = tren_vagon_x_baslangic
 		if kamera_dugumu != null:
 			kamera_dugumu.h_offset = 0.0
 			kamera_dugumu.v_offset = 0.0
@@ -664,14 +675,33 @@ func lamba_malzemesini_ayarla(dugum: Node) -> void:
 		lamba_malzemesini_ayarla(cocuk)
 
 
+func bros_normal_haritasi_hazirla() -> NoiseTexture2D:
+	# Antik dovme metal pariltisi icin prosedurel NoiseTexture2D normal haritasi uret
+	if bros_altin_normal_dokusu != null:
+		return bros_altin_normal_dokusu
+	var gurultu: FastNoiseLite = FastNoiseLite.new()
+	gurultu.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	gurultu.frequency = 0.08
+	var doku: NoiseTexture2D = NoiseTexture2D.new()
+	doku.width = 256
+	doku.height = 256
+	doku.seamless = true
+	doku.as_normal_map = true
+	doku.bump_strength = 2.5
+	doku.noise = gurultu
+	bros_altin_normal_dokusu = doku
+	return bros_altin_normal_dokusu
+
+
 func bros_malzemesini_ayarla(dugum: Node) -> void:
 	# Dugum bossa hata vermeden cik
 	if dugum == null:
 		return
-	# Bros modelindeki tum malzemeleri unique yapip karanlik metal gorunumunu duzelt
+	# Bros modelindeki tum malzemeleri unique yapip antik metal gorunumunu ayarla
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
 			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
+			mesh_dugumu.material_overlay = null
 			if mesh_dugumu.mesh != null:
 				for i in range(mesh_dugumu.mesh.get_surface_count()):
 					var mevcut_mat: Material = mesh_dugumu.get_active_material(i)
@@ -679,8 +709,9 @@ func bros_malzemesini_ayarla(dugum: Node) -> void:
 						var yeni_mat: BaseMaterial3D = mevcut_mat.duplicate() as BaseMaterial3D
 						if yeni_mat != null:
 							var mat_adi: String = yeni_mat.resource_name.to_lower()
-							# Gercekci metalik parilti icin per-pixel shading, rim kapali, metal/roughness dokulari temiz
+							# Unshaded/emission/rim ve metal-roughness dokularini kesin temizle
 							yeni_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+							yeni_mat.emission_enabled = false
 							yeni_mat.rim_enabled = false
 							yeni_mat.metallic_texture = null
 							yeni_mat.roughness_texture = null
@@ -694,16 +725,17 @@ func bros_malzemesini_ayarla(dugum: Node) -> void:
 								if yeni_mat.albedo_texture == null:
 									yeni_mat.albedo_color = Color(0.10, 0.44, 0.24, 1.0)
 							else:
-								yeni_mat.metallic = 0.78
-								yeni_mat.roughness = 0.24
-								yeni_mat.specular = 0.75
+								# Zengin koyu antik pirinc/altin ve dovme metal normal haritasi
+								yeni_mat.albedo_color = Color(0.56, 0.40, 0.16, 1.0)
+								yeni_mat.metallic = 0.72
+								yeni_mat.roughness = 0.26
+								yeni_mat.specular = 0.8
 								yeni_mat.clearcoat_enabled = true
-								yeni_mat.clearcoat = 0.55
-								yeni_mat.clearcoat_roughness = 0.22
-								# Dokuyu koruyarak zengin antik pirinc/altin tonuna ayarla
-								yeni_mat.albedo_color = Color(0.92, 0.80, 0.56, 1.0)
-							# rim kapali kalir (yuzeyi tek renk duzlestiriyor)
-							yeni_mat.rim_tint = 0.40
+								yeni_mat.clearcoat = 0.45
+								yeni_mat.clearcoat_roughness = 0.20
+								yeni_mat.normal_enabled = true
+								yeni_mat.normal_texture = bros_normal_haritasi_hazirla()
+								yeni_mat.normal_scale = 0.35
 							mesh_dugumu.set_surface_override_material(i, yeni_mat)
 		bros_malzemesini_ayarla(cocuk)
 
@@ -1807,8 +1839,13 @@ func arayuz_kur() -> Dictionary:
 	yeniden_butonu.custom_minimum_size = Vector2(204.0, 44.0)
 	yeniden_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	yeniden_butonu.focus_mode = Control.FOCUS_NONE
+	# Ilk acilista 5 saniye gizli ve tiklanamaz dursun (layout kaymasin)
+	yeniden_butonu.modulate.a = 0.0
+	yeniden_butonu.disabled = true
+	yeniden_butonu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	butonu_noir_yap(yeniden_butonu, 15)
 	yeniden_butonu.pressed.connect(oyunu_yeniden_baslat)
+	gazete_yeniden_butonu = yeniden_butonu
 	gazete_kutu.add_child(yeniden_butonu)
 
 	# Blurlu canli 3D sahneli Ana Menu (logo + "Hikâye" + "Sonsuz Mod")
@@ -1823,12 +1860,12 @@ func arayuz_kur() -> Dictionary:
 
 	var ana_kutu: VBoxContainer = VBoxContainer.new()
 	ana_kutu.name = "AnaEkranKutu"
-	ana_kutu.anchor_left = 0.22
+	ana_kutu.anchor_left = 0.14
 	ana_kutu.anchor_top = 0.0
-	ana_kutu.anchor_right = 0.78
+	ana_kutu.anchor_right = 0.86
 	ana_kutu.anchor_bottom = 1.0
 	ana_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
-	ana_kutu.add_theme_constant_override("separation", 24)
+	ana_kutu.add_theme_constant_override("separation", 18)
 	ana_ekran.add_child(ana_kutu)
 
 	var logo: TextureRect = TextureRect.new()
@@ -1837,8 +1874,10 @@ func arayuz_kur() -> Dictionary:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	logo.custom_minimum_size = Vector2(0.0, 320.0)
+	# Logo yaklasik %33 buyutuldu (320 -> 425 px, orani korunur)
+	logo.custom_minimum_size = Vector2(0.0, 425.0)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ana_menu_logo = logo
 	ana_kutu.add_child(logo)
 
 	var menu_butonlari: VBoxContainer = VBoxContainer.new()
@@ -2333,6 +2372,39 @@ func vardiya_ozeti_goster() -> void:
 	vardiya_ozeti_paneli.visible = true
 
 
+func gazete_yeniden_butonunu_etkinlestir() -> void:
+	# 5 saniye dolunca Yeniden Basla butonunu tiklanabilir yap
+	if gazete_yeniden_butonu == null or not is_instance_valid(gazete_yeniden_butonu):
+		return
+	gazete_yeniden_butonu.disabled = false
+	gazete_yeniden_butonu.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func logo_nefes_animasyonunu_baslat() -> void:
+	# Logoya cok yumusak ve surekli nefes alma olcek animasyonu uygula
+	if ana_menu_logo == null or not is_instance_valid(ana_menu_logo) or ana_ekran == null or not ana_ekran.visible:
+		return
+	ana_menu_logo.pivot_offset = ana_menu_logo.size * 0.5
+	ana_menu_logo.scale = Vector2.ONE
+	if logo_nefes_tween != null and logo_nefes_tween.is_valid():
+		logo_nefes_tween.kill()
+	logo_nefes_tween = create_tween()
+	logo_nefes_tween.set_loops()
+	logo_nefes_tween.set_trans(Tween.TRANS_SINE)
+	logo_nefes_tween.set_ease(Tween.EASE_IN_OUT)
+	logo_nefes_tween.tween_property(ana_menu_logo, "scale", logo_nefes_olcek, logo_nefes_suresi)
+	logo_nefes_tween.tween_property(ana_menu_logo, "scale", Vector2.ONE, logo_nefes_suresi)
+
+
+func logo_nefes_animasyonunu_durdur() -> void:
+	# Logo nefes alma animasyonunu temiz durdur ve olcegi sifirla
+	if logo_nefes_tween != null and logo_nefes_tween.is_valid():
+		logo_nefes_tween.kill()
+	logo_nefes_tween = null
+	if ana_menu_logo != null and is_instance_valid(ana_menu_logo):
+		ana_menu_logo.scale = Vector2.ONE
+
+
 func gazeteyi_goster() -> void:
 	# Ozet panelini kapat ve sabah gazetesini alttan merkeze 0.6s kaydirarak ac
 	vardiya_ozeti_paneli.visible = false
@@ -2356,12 +2428,27 @@ func gazeteyi_goster() -> void:
 	gazete_tween.tween_property(gazete_paneli, "offset_bottom", 220.0, 0.6)
 	gazete_tween.tween_property(gazete_paneli, "rotation", 0.0, 0.6)
 
+	# Yeniden Basla butonunu 5 saniye gizli/pasif tut, sonra 0.6 sn fade-in ile ac
+	if gazete_buton_tween != null and gazete_buton_tween.is_valid():
+		gazete_buton_tween.kill()
+		gazete_buton_tween = null
+	if gazete_yeniden_butonu != null and is_instance_valid(gazete_yeniden_butonu):
+		gazete_yeniden_butonu.modulate.a = 0.0
+		gazete_yeniden_butonu.scale = Vector2.ONE
+		gazete_yeniden_butonu.disabled = true
+		gazete_yeniden_butonu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gazete_buton_tween = create_tween()
+		gazete_buton_tween.tween_interval(gazete_buton_gecikme)
+		gazete_buton_tween.tween_callback(gazete_yeniden_butonunu_etkinlestir)
+		gazete_buton_tween.tween_property(gazete_yeniden_butonu, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
 
 func hikaye_secildi() -> void:
 	# Ana menuyu ve blur'u yumusakca gizleyip Borc Ihbarnamesini baslat
 	if ana_ekran_gecis_suruyor or oyun_basladi:
 		return
 	ana_ekran_gecis_suruyor = true
+	logo_nefes_animasyonunu_durdur()
 	var menu_fade: Tween = create_tween()
 	menu_fade.tween_property(ana_ekran, "modulate:a", 0.0, 0.4)
 	await menu_fade.finished
@@ -2418,6 +2505,7 @@ func oyunu_baslat() -> void:
 	if oyun_basladi:
 		return
 	oyun_basladi = true
+	logo_nefes_animasyonunu_durdur()
 	# Ihbarname bittikten hemen sonra yagmur ve radyoyu 2.5s fade-in ile ac
 	ortam_seslerini_ac()
 	# Ilk tren oyun basladiktan 12 saniye sonra gecsin
@@ -2449,6 +2537,14 @@ func oyunu_yeniden_baslat() -> void:
 	if gazete_tween != null and gazete_tween.is_valid():
 		gazete_tween.kill()
 		gazete_tween = null
+	if gazete_buton_tween != null and gazete_buton_tween.is_valid():
+		gazete_buton_tween.kill()
+		gazete_buton_tween = null
+	if gazete_yeniden_butonu != null and is_instance_valid(gazete_yeniden_butonu):
+		gazete_yeniden_butonu.modulate.a = 0.0
+		gazete_yeniden_butonu.disabled = true
+		gazete_yeniden_butonu.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_nefes_animasyonunu_durdur()
 	for tween_oge in buton_tweenleri.values():
 		var b_tween: Tween = tween_oge as Tween
 		if b_tween != null and b_tween.is_valid():

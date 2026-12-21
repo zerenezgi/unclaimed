@@ -278,12 +278,18 @@ light_energy = 0.45
 omni_range = 4.2
 
 [node name="TrenVagonIsigi" type="SpotLight3D" parent="Oda" unique_id=1900006001]
-transform = Transform3D(-1, 0, 0, 0, 0.990268, 0.139173, 0, 0.139173, -0.990268, -2.4, 1.75, -3.1)
+transform = Transform3D(-1, 0, 0, 0, 0.978148, 0.207912, 0, 0.207912, -0.978148, -1.15, 1.6, -2.45)
 light_color = Color(1, 0.86, 0.6, 1)
 light_energy = 0.0
 shadow_enabled = true
-spot_range = 8.0
-spot_angle = 42.0
+spot_range = 10.0
+spot_angle = 50.0
+
+[node name="OdaYansimaProbu" type="ReflectionProbe" parent="Oda" unique_id=1900008001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.4)
+intensity = 0.8
+size = Vector3(5.6, 3.6, 5.2)
+interior = true
 
 [node name="PencereCercevesi" type="Node3D" parent="Oda" unique_id=1900005001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
