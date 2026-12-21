@@ -11,6 +11,11 @@
 [ext_resource type="PackedScene" uid="uid://c0in66vy40vla" path="res://modeller/corkboard.glb" id="10_pano"]
 [ext_resource type="PackedScene" uid="uid://c35ehj74g4wty" path="res://modeller/askilik.glb" id="11_askilik"]
 [ext_resource type="PackedScene" uid="uid://det85ujbtwur8" path="res://modeller/üst lamba.glb" id="12_ust_lamba"]
+[ext_resource type="Texture2D" path="res://gorseller/duvar_siva.jpeg" id="13_duvar_siva"]
+[ext_resource type="Texture2D" path="res://gorseller/duvar_ahsap.jpeg" id="14_duvar_ahsap"]
+[ext_resource type="Texture2D" path="res://gorseller/gar_arkaplan.jpeg" id="15_gar_arkaplan"]
+[ext_resource type="PackedScene" path="res://modeller/power_switch.glb" id="16_salter"]
+[ext_resource type="PackedScene" path="res://modeller/ziyaretci_yurume.fbx" id="17_ziyaretci"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
@@ -34,24 +39,33 @@ fog_light_energy = 0.6
 fog_density = 0.035
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_zemin"]
-albedo_color = Color(0.2, 0.14, 0.1, 1)
-roughness = 0.6
+albedo_color = Color(0.75, 0.72, 0.68, 1)
+albedo_texture = ExtResource("14_duvar_ahsap")
+roughness = 0.62
+uv1_scale = Vector3(0.55, 0.55, 0.55)
+uv1_triplanar = true
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_zemin"]
 material = SubResource("StandardMaterial3D_zemin")
 size = Vector2(5, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tavan"]
-albedo_color = Color(0.22, 0.21, 0.22, 1)
-roughness = 0.9
+albedo_color = Color(0.32, 0.31, 0.32, 1)
+albedo_texture = ExtResource("13_duvar_siva")
+roughness = 0.92
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true
 
 [sub_resource type="BoxMesh" id="BoxMesh_tavan"]
 material = SubResource("StandardMaterial3D_tavan")
 size = Vector3(5, 0.1, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar"]
-albedo_color = Color(0.5, 0.47, 0.42, 1)
-roughness = 0.88
+albedo_color = Color(0.7, 0.68, 0.65, 1)
+albedo_texture = ExtResource("13_duvar_siva")
+roughness = 0.85
+uv1_scale = Vector3(0.45, 0.45, 0.45)
+uv1_triplanar = true
 
 [sub_resource type="BoxMesh" id="BoxMesh_arka_duvar"]
 material = SubResource("StandardMaterial3D_duvar")
@@ -66,8 +80,11 @@ material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(0.15, 3, 4.4)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duvar_alt"]
-albedo_color = Color(0.25, 0.17, 0.12, 1)
-roughness = 0.72
+albedo_color = Color(0.85, 0.82, 0.78, 1)
+albedo_texture = ExtResource("14_duvar_ahsap")
+roughness = 0.62
+uv1_scale = Vector3(0.55, 0.55, 0.55)
+uv1_triplanar = true
 
 [sub_resource type="BoxMesh" id="BoxMesh_on_alt"]
 material = SubResource("StandardMaterial3D_duvar_alt")
@@ -125,24 +142,7 @@ subpixel_positioning = 0
 size = Vector3(0.28, 0.22, 0.26)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_salter"]
-size = Vector3(0.24, 0.3, 0.18)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_salter_kutu"]
-albedo_color = Color(0.22, 0.23, 0.25, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_salter_kutu"]
-size = Vector3(0.2, 0.26, 0.08)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_salter_kol"]
-albedo_color = Color(0.85, 0.15, 0.15, 1)
-emission_enabled = true
-emission = Color(0.12, 0.02, 0.02, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_salter_cubuk"]
-size = Vector3(0.03, 0.03, 0.12)
-
-[sub_resource type="BoxMesh" id="BoxMesh_salter_tutamac"]
-size = Vector3(0.07, 0.035, 0.035)
+size = Vector3(0.26, 0.38, 0.14)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_ahsap"]
 albedo_color = Color(0.24, 0.15, 0.09, 1)
@@ -186,22 +186,30 @@ emission_energy_multiplier = 2.0
 radius = 0.022
 height = 0.044
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_parmaklik"]
-albedo_color = Color(0.11, 0.12, 0.14, 1)
-metallic = 0.7
-roughness = 0.45
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pencere_cerceve"]
+albedo_color = Color(0.16, 0.11, 0.08, 1)
+roughness = 0.65
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_parmaklik_dikey"]
-material = SubResource("StandardMaterial3D_parmaklik")
-top_radius = 0.011
-bottom_radius = 0.011
-height = 1.22
+[sub_resource type="BoxMesh" id="BoxMesh_cerceve_ust"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(2.08, 0.07, 0.19)
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_parmaklik_yatay"]
-material = SubResource("StandardMaterial3D_parmaklik")
-top_radius = 0.012
-bottom_radius = 0.012
-height = 2.02
+[sub_resource type="BoxMesh" id="BoxMesh_cerceve_yan"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(0.07, 1.24, 0.19)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pencere_pervaz"]
+material = SubResource("StandardMaterial3D_pencere_cerceve")
+size = Vector3(2.16, 0.07, 0.28)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gar_arkaplan"]
+shading_mode = 0
+albedo_color = Color(0.86, 0.89, 0.94, 1)
+albedo_texture = ExtResource("15_gar_arkaplan")
+
+[sub_resource type="QuadMesh" id="QuadMesh_gar_arkaplan"]
+material = SubResource("StandardMaterial3D_gar_arkaplan")
+size = Vector2(11.4, 6.4)
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_yagmur"]
 particle_flag_align_y = true
@@ -221,24 +229,6 @@ albedo_color = Color(0.62, 0.74, 0.9, 0.38)
 [sub_resource type="BoxMesh" id="BoxMesh_yagmur_damlasi"]
 material = SubResource("StandardMaterial3D_yagmur")
 size = Vector3(0.004, 0.24, 0.004)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tren_govde"]
-albedo_color = Color(0.04, 0.05, 0.08, 1)
-roughness = 0.8
-
-[sub_resource type="BoxMesh" id="BoxMesh_tren_govde"]
-material = SubResource("StandardMaterial3D_tren_govde")
-size = Vector3(12, 2.2, 1.4)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tren_pencere"]
-albedo_color = Color(0.95, 0.85, 0.52, 1)
-emission_enabled = true
-emission = Color(0.95, 0.82, 0.45, 1)
-emission_energy_multiplier = 1.4
-
-[sub_resource type="BoxMesh" id="BoxMesh_tren_pencere"]
-material = SubResource("StandardMaterial3D_tren_pencere")
-size = Vector3(1.35, 0.75, 0.04)
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
 radius = 0.3
@@ -302,36 +292,42 @@ light_color = Color(0.45, 0.62, 0.95, 1)
 light_energy = 0.45
 omni_range = 4.2
 
-[node name="PencereParmakliklari" type="Node3D" parent="Oda" unique_id=1900004001]
+[node name="PencereCercevesi" type="Node3D" parent="Oda" unique_id=1900005001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
 
-[node name="ParmaklikDikey1" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004002]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.82, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="CerceveUst" type="MeshInstance3D" parent="Oda/PencereCercevesi" unique_id=1900005002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.21, 0)
+mesh = SubResource("BoxMesh_cerceve_ust")
 
-[node name="ParmaklikDikey2" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004003]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="CerceveSol" type="MeshInstance3D" parent="Oda/PencereCercevesi" unique_id=1900005003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.01, 1.6, 0)
+mesh = SubResource("BoxMesh_cerceve_yan")
 
-[node name="ParmaklikDikey3" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004004]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="CerceveSag" type="MeshInstance3D" parent="Oda/PencereCercevesi" unique_id=1900005004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.01, 1.6, 0)
+mesh = SubResource("BoxMesh_cerceve_yan")
 
-[node name="ParmaklikDikey4" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004005]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="PencerePervazi" type="MeshInstance3D" parent="Oda/PencereCercevesi" unique_id=1900005005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.99, 0.04)
+mesh = SubResource("BoxMesh_pencere_pervaz")
 
-[node name="ParmaklikDikey5" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004006]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="GarArkaplan" type="MeshInstance3D" parent="Oda" unique_id=1900005010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, -6.8)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_gar_arkaplan")
 
-[node name="ParmaklikDikey6" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004007]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 1.6, 0)
-mesh = SubResource("CylinderMesh_parmaklik_dikey")
+[node name="PeronDolguIsigi" type="OmniLight3D" parent="Oda" unique_id=1900005011]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, -2.65)
+light_color = Color(0.68, 0.78, 0.96, 1)
+light_energy = 0.65
+omni_range = 3.2
 
-[node name="ParmaklikYatay" type="MeshInstance3D" parent="Oda/PencereParmakliklari" unique_id=1900004008]
-transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 1.32, 0)
-mesh = SubResource("CylinderMesh_parmaklik_yatay")
+[node name="Ziyaretci" type="Node3D" parent="Oda" unique_id=1900005020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0.15, -2.85)
+visible = false
+
+[node name="ZiyaretciModeli" parent="Oda/Ziyaretci" unique_id=1900005021 instance=ExtResource("17_ziyaretci")]
+transform = Transform3D(0.98, 0, 0, 0, 0.98, 0, 0, 0, 0.98, 0, 0, 0)
 
 [node name="PencereYagmuru" type="GPUParticles3D" parent="Oda" unique_id=1900004010]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, -2.5)
@@ -342,39 +338,6 @@ preprocess = 1.0
 visibility_aabb = AABB(-2.5, -3, -1.5, 5, 3.5, 3)
 process_material = SubResource("ParticleProcessMaterial_yagmur")
 draw_pass_1 = SubResource("BoxMesh_yagmur_damlasi")
-
-[node name="TrenSilueti" type="Node3D" parent="Oda" unique_id=1900004020]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 1.25, -5.2)
-visible = false
-
-[node name="TrenGovde" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004021]
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_govde")
-
-[node name="TrenPencere1" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004022]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.32, 0.71)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_pencere")
-
-[node name="TrenPencere2" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004023]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0.32, 0.71)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_pencere")
-
-[node name="TrenPencere3" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004024]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0.71)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_pencere")
-
-[node name="TrenPencere4" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004025]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.32, 0.71)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_pencere")
-
-[node name="TrenPencere5" type="MeshInstance3D" parent="Oda/TrenSilueti" unique_id=1900004026]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.32, 0.71)
-cast_shadow = 0
-mesh = SubResource("BoxMesh_tren_pencere")
 
 [node name="OdaCarpisma" type="StaticBody3D" parent="Oda" unique_id=1900001001]
 collision_mask = 0
@@ -488,29 +451,16 @@ shape = SubResource("BoxShape3D_telefon")
 transform = Transform3D(0.00084131566, 0, 0.000708652, 0, 0.0010999999, 0, -0.000708652, 0, 0.00084131566, 0, 0, 0)
 
 [node name="Salter" type="StaticBody3D" parent="." unique_id=1584113046 groups=["etkilesim", "salter"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.28, -2.09)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.28, -2.104)
 collision_layer = 2
 collision_mask = 0
 
 [node name="SalterCarpisma" type="CollisionShape3D" parent="Salter" unique_id=1471542280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0.03)
 shape = SubResource("BoxShape3D_salter")
 
-[node name="SalterKutu" type="MeshInstance3D" parent="Salter" unique_id=96276388]
-material_override = SubResource("StandardMaterial3D_salter_kutu")
-mesh = SubResource("BoxMesh_salter_kutu")
-
-[node name="SalterKolu" type="Node3D" parent="Salter" unique_id=2138664529]
-transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0, 0, 0.04)
-
-[node name="KolCubuk" type="MeshInstance3D" parent="Salter/SalterKolu" unique_id=1537732037]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.06)
-material_override = SubResource("StandardMaterial3D_salter_kol")
-mesh = SubResource("BoxMesh_salter_cubuk")
-
-[node name="KolTutamac" type="MeshInstance3D" parent="Salter/SalterKolu" unique_id=174344940]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.115)
-material_override = SubResource("StandardMaterial3D_salter_kol")
-mesh = SubResource("BoxMesh_salter_tutamac")
+[node name="SalterModeli" parent="Salter" unique_id=1900005030 instance=ExtResource("16_salter")]
+transform = Transform3D(0.00115, 0, 0, 0, 0.00115, 0, 0, 0, 0.00115, 0, 0, 0)
 
 [node name="Cekmece" type="StaticBody3D" parent="." unique_id=1631790155 groups=["cekmece", "etkilesim"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.676, 0.794, -1.163)

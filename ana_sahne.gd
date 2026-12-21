@@ -114,6 +114,13 @@ var radyo_isigi_normal_enerji: float = 0.25
 var nota_sayaci: float = 0.6
 var aktif_notalar: Array = []
 
+# Ziyaretci yuruyus ve donus ayarlari
+const ziyaretci_sol_x: float = -2.6
+const ziyaretci_orta_x: float = 0.0
+const ziyaretci_sag_x: float = 2.6
+const ziyaretci_yurume_suresi: float = 2.0
+const ziyaretci_donus_suresi: float = 0.25
+
 # .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
 @onready var masa_dugumu: Node3D = $Masa
 @onready var sandalye_noktasi: Marker3D = $SandalyeNoktasi
@@ -121,7 +128,6 @@ var aktif_notalar: Array = []
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
 @onready var masa_lambasi_isigi: SpotLight3D = $Lamba/MasaLambasiIsigi
-@onready var tren_silueti: Node3D = $Oda/TrenSilueti
 @onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
@@ -130,7 +136,9 @@ var aktif_notalar: Array = []
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
 @onready var muze_muhru_yazisi: Label3D = $Bros/MuzeMuhruYazisi
-@onready var salter_kolu: Node3D = $Salter/SalterKolu
+@onready var salter_modeli: Node3D = $Salter/SalterModeli
+@onready var ziyaretci_dugumu: Node3D = $Oda/Ziyaretci
+@onready var ziyaretci_modeli: Node3D = $Oda/Ziyaretci/ZiyaretciModeli
 @onready var cekmece_dugumu: StaticBody3D = $Cekmece
 @onready var uv_feneri_dugumu: StaticBody3D = $Cekmece/UVFener
 @onready var uv_feneri_carpismasi: CollisionShape3D = $Cekmece/UVFener/FenerCarpisma
@@ -139,19 +147,23 @@ var aktif_notalar: Array = []
 var ziyaretci_sesi: AudioStreamPlayer
 var ziyaretci_ses_1: AudioStream
 var ziyaretci_ses_2: AudioStream
+var ziyaretci_anim_oynatici: AnimationPlayer = null
+var ziyaretci_tween: Tween = null
+var ziyaretci_baslangic_y: float = 0.15
+var ziyaretci_baslangic_z: float = -2.85
+var salter_anim_oynatici: AnimationPlayer = null
+var salter_anim_adi: String = ""
 var telefon_zil_sesi: AudioStreamPlayer
 var telefon_caliyor: bool = false
 var tren_sesi: AudioStreamPlayer
 var tren_ses_tween: Tween = null
 var masa_lambasi_normal_enerji: float = 7.5
-var tren_baslangic_x: float = -14.0
 var tren_sayaci: float = tren_ilk_gecis_suresi
 var tren_geciyor: bool = false
 var tren_gecis_zamani: float = 0.0
 var uv_isigi: OmniLight3D
 var uv_slotu: Button
 var uv_halkasi: Panel
-var ziyaretci_dugumu: Node3D
 var diyalog_paneli: PanelContainer
 var konusan_adi: Label
 var diyalog_metni: Label
@@ -180,7 +192,6 @@ func _ready() -> void:
 	uv_isigi_kur()
 	sesleri_kur()
 	efekt_seslerini_kur()
-	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
 	bakiye_ekranini_guncelle()
@@ -207,12 +218,13 @@ func sahne_nesnelerini_hazirla() -> void:
 	if telefon_dugumu != null:
 		telefon_baslangic_x = telefon_dugumu.position.x
 
-	# Masa lambasi enerjisini ve trenin baslangic konumunu .tscn'den oku
+	# Masa lambasi enerjisini .tscn'den oku (tren gecisi titresiminde kullanilir)
 	if masa_lambasi_isigi != null:
 		masa_lambasi_normal_enerji = masa_lambasi_isigi.light_energy
-	if tren_silueti != null:
-		tren_baslangic_x = tren_silueti.position.x
-		tren_silueti.visible = false
+
+	# Gercekci salter animasyonunu ve yuruyen insan ziyaretci animasyonlarini hazirla
+	salteri_hazirla()
+	ziyaretci_hazirla()
 
 	# Radyo oyun basinda (ve Yeniden Basla'da) acik baslasin; baslangic isik enerjisini sakla
 	radyo_acik = true
@@ -351,13 +363,9 @@ func telefon_zilini_durdur() -> void:
 
 
 func tren_gecisini_baslat() -> void:
-	# Tren siluetini pencere disina al ve sesini baslat
-	if tren_silueti == null:
-		return
+	# Kutu tren yok; sadece tren sesi ve hafif kamera/lamba titresimi baslatilir
 	tren_geciyor = true
 	tren_gecis_zamani = 0.0
-	tren_silueti.visible = true
-	tren_silueti.position.x = -14.0
 	if tren_ses_tween != null and tren_ses_tween.is_valid():
 		tren_ses_tween.kill()
 		tren_ses_tween = null
@@ -368,7 +376,7 @@ func tren_gecisini_baslat() -> void:
 
 
 func treni_sifirla() -> void:
-	# Tren gecisini, sesi, kamera ofsetini ve lamba enerjisini temiz sifirla
+	# Tren sesini, kamera ofsetini ve lamba enerjisini temiz sifirla
 	tren_geciyor = false
 	tren_gecis_zamani = 0.0
 	if tren_ses_tween != null and tren_ses_tween.is_valid():
@@ -377,9 +385,6 @@ func treni_sifirla() -> void:
 	if tren_sesi != null:
 		tren_sesi.stop()
 		tren_sesi.volume_db = tren_ses_db
-	if tren_silueti != null:
-		tren_silueti.visible = false
-		tren_silueti.position.x = tren_baslangic_x
 	if kamera_dugumu != null:
 		kamera_dugumu.h_offset = 0.0
 		kamera_dugumu.v_offset = 0.0
@@ -400,13 +405,9 @@ func treni_guncelle(delta: float) -> void:
 			tren_gecisini_baslat()
 		return
 
-	# Tren pencere boyunca 4.6 saniyede kayip gecsin
+	# Gecis suresince (4.6s) hafif kamera h_offset/v_offset ve masa lambasi titresimi
 	tren_gecis_zamani += delta
 	var oran: float = clampf(tren_gecis_zamani / tren_gecis_suresi, 0.0, 1.0)
-	if tren_silueti != null:
-		tren_silueti.position.x = lerpf(-14.0, 14.0, oran)
-
-	# Gecis ortasinda zirve yapan hafif kamera (h_offset/v_offset) ve lamba titresimi
 	var siddet: float = sin(oran * PI)
 	if kamera_dugumu != null:
 		var titreme_x: float = sin(tren_gecis_zamani * 52.0) * tren_titresim_siddeti * siddet
@@ -421,9 +422,6 @@ func treni_guncelle(delta: float) -> void:
 	if tren_gecis_zamani >= tren_gecis_suresi:
 		tren_geciyor = false
 		tren_gecis_zamani = 0.0
-		if tren_silueti != null:
-			tren_silueti.visible = false
-			tren_silueti.position.x = tren_baslangic_x
 		if kamera_dugumu != null:
 			kamera_dugumu.h_offset = 0.0
 			kamera_dugumu.v_offset = 0.0
@@ -671,65 +669,156 @@ func sesleri_kur() -> void:
 	get_tree().root.add_child.call_deferred(ses_yoneticisi)
 
 
-func ziyaretci_kur() -> void:
-	# Pencere disinda duracak basit dolandirici figurunu olustur
-	ziyaretci_dugumu = Node3D.new()
-	ziyaretci_dugumu.name = "Ziyaretci"
-	ziyaretci_dugumu.position = Vector3(0.0, 0.0, -2.75)
-	# Ilk incelemeden 2 saniye sonra gorunecegi icin baslangicta gizli
+func salteri_hazirla() -> void:
+	# power_switch.glb icindeki AnimationPlayer ve kol indirme animasyonunu bul
+	if salter_modeli == null:
+		return
+	salter_anim_oynatici = salter_modeli.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if salter_anim_oynatici == null:
+		return
+	if salter_anim_oynatici.has_animation("Po_Bo|Level_Down"):
+		salter_anim_adi = "Po_Bo|Level_Down"
+	else:
+		var liste: PackedStringArray = salter_anim_oynatici.get_animation_list()
+		for ad in liste:
+			var ad_str: String = str(ad)
+			if ad_str != "RESET":
+				salter_anim_adi = ad_str
+				break
+	if salter_anim_adi != "":
+		var anim: Animation = salter_anim_oynatici.get_animation(salter_anim_adi)
+		if anim != null:
+			anim.loop_mode = Animation.LOOP_NONE
+		# Baslangicta ve Yeniden Basla'da kol yukari (acik) konumda dursun
+		salter_anim_oynatici.play(salter_anim_adi)
+		salter_anim_oynatici.seek(0.0, true)
+		salter_anim_oynatici.stop()
+
+
+func en_uygun_animasyonu_bul(oynatici: AnimationPlayer) -> String:
+	# RESET disindaki "mixamo" iceren veya en uzun sureli animasyon adini sec
+	if oynatici == null:
+		return ""
+	var liste: PackedStringArray = oynatici.get_animation_list()
+	var en_uzun_ad: String = ""
+	var en_uzun_sure: float = -1.0
+	for ad in liste:
+		var ad_str: String = str(ad)
+		if ad_str == "RESET":
+			continue
+		if ad_str.to_lower().contains("mixamo"):
+			return ad_str
+		var anim: Animation = oynatici.get_animation(ad_str)
+		if anim != null and anim.length > en_uzun_sure:
+			en_uzun_sure = anim.length
+			en_uzun_ad = ad_str
+	return en_uzun_ad
+
+
+func model_yuksekligini_hesapla(dugum: Node) -> float:
+	# Alt agactaki tum MeshInstance3D dugumlerinin dunya Y yuksekligini olc
+	var min_y: float = INF
+	var max_y: float = -INF
+	var yigin: Array = [dugum]
+	while not yigin.is_empty():
+		var su_anki: Node = yigin.pop_back() as Node
+		if su_anki == null:
+			continue
+		if su_anki is MeshInstance3D:
+			var mesh_dugumu: MeshInstance3D = su_anki as MeshInstance3D
+			if mesh_dugumu.mesh != null:
+				var kutu: AABB = mesh_dugumu.global_transform * mesh_dugumu.get_aabb()
+				min_y = minf(min_y, kutu.position.y)
+				max_y = maxf(max_y, kutu.end.y)
+		for cocuk in su_anki.get_children():
+			yigin.append(cocuk)
+	if min_y == INF or max_y == -INF:
+		return 0.0
+	return max_y - min_y
+
+
+func ziyaretci_hazirla() -> void:
+	# .tscn icindeki ziyaretci baslangic Y ve Z konumunu oku ve gizle
+	if ziyaretci_dugumu == null or ziyaretci_modeli == null:
+		return
+	ziyaretci_baslangic_y = ziyaretci_dugumu.position.y
+	ziyaretci_baslangic_z = ziyaretci_dugumu.position.z
 	ziyaretci_dugumu.visible = false
 
-	# Karanlikta silueti okunabilsin diye hafif isikli koyu malzemeler
-	var trenckot_malzeme := StandardMaterial3D.new()
-	trenckot_malzeme.albedo_color = Color(0.14, 0.14, 0.16)
-	trenckot_malzeme.emission_enabled = true
-	trenckot_malzeme.emission = Color(0.04, 0.04, 0.05)
+	# FBX santimetre olarak ice aktarildiysa (~179m) 1.75m insan boyuna olcekle
+	var olculen_boy: float = model_yuksekligini_hesapla(ziyaretci_modeli)
+	if olculen_boy > 5.0:
+		var olcek_katsayi: float = 1.75 / olculen_boy
+		ziyaretci_modeli.scale = ziyaretci_modeli.scale * olcek_katsayi
 
-	var kafa_malzeme := StandardMaterial3D.new()
-	kafa_malzeme.albedo_color = Color(0.32, 0.29, 0.27)
-	kafa_malzeme.emission_enabled = true
-	kafa_malzeme.emission = Color(0.10, 0.09, 0.08)
+	ziyaretci_anim_oynatici = ziyaretci_modeli.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ziyaretci_anim_oynatici == null:
+		return
 
-	var sapka_malzeme := StandardMaterial3D.new()
-	sapka_malzeme.albedo_color = Color(0.08, 0.08, 0.10)
-	sapka_malzeme.emission_enabled = true
-	sapka_malzeme.emission = Color(0.025, 0.025, 0.03)
+	# Varsayilan animasyon kutuphanesini al veya olustur
+	var kutuphane: AnimationLibrary = null
+	if ziyaretci_anim_oynatici.has_animation_library(""):
+		kutuphane = ziyaretci_anim_oynatici.get_animation_library("")
+	else:
+		kutuphane = AnimationLibrary.new()
+		ziyaretci_anim_oynatici.add_animation_library("", kutuphane)
 
-	# Kapsul govde (trenckot hissi)
-	var govde := MeshInstance3D.new()
-	govde.name = "Govde"
-	var govde_agi := CapsuleMesh.new()
-	govde_agi.radius = 0.24
-	govde_agi.height = 1.30
-	govde.mesh = govde_agi
-	govde.material_override = trenckot_malzeme
-	govde.position = Vector3(0.0, 0.75, 0.0)
-	ziyaretci_dugumu.add_child(govde)
+	# Yurume animasyonunu kopyala, donguye al ve yatay kok kaymasi varsa temizle
+	var yurume_adi: String = en_uygun_animasyonu_bul(ziyaretci_anim_oynatici)
+	if yurume_adi != "":
+		var orijinal_yurume: Animation = ziyaretci_anim_oynatici.get_animation(yurume_adi)
+		if orijinal_yurume != null:
+			var yurume_kopya: Animation = orijinal_yurume.duplicate() as Animation
+			if yurume_kopya != null:
+				yurume_kopya.loop_mode = Animation.LOOP_LINEAR
+				# Mixamo "In Place" degilse X/Z kaymasini sifirla ki tween ile cakismasin
+				for i in range(yurume_kopya.get_track_count()):
+					if yurume_kopya.track_get_type(i) == Animation.TYPE_POSITION_3D:
+						var iz_yolu: String = str(yurume_kopya.track_get_path(i)).to_lower()
+						if iz_yolu.contains("hips") or iz_yolu.contains("root"):
+							var anahtar_sayisi: int = yurume_kopya.track_get_key_count(i)
+							if anahtar_sayisi > 1:
+								var ilk: Vector3 = yurume_kopya.track_get_key_value(i, 0) as Vector3
+								var son: Vector3 = yurume_kopya.track_get_key_value(i, anahtar_sayisi - 1) as Vector3
+								if Vector2(son.x - ilk.x, son.z - ilk.z).length() > 0.3:
+									for k in range(anahtar_sayisi):
+										var deger: Vector3 = yurume_kopya.track_get_key_value(i, k) as Vector3
+										yurume_kopya.track_set_key_value(i, k, Vector3(ilk.x, deger.y, ilk.z))
+				if kutuphane.has_animation("yurume"):
+					kutuphane.remove_animation("yurume")
+				kutuphane.add_animation("yurume", yurume_kopya)
 
-	# Kure kafa
-	var kafa := MeshInstance3D.new()
-	kafa.name = "Kafa"
-	var kafa_agi := SphereMesh.new()
-	kafa_agi.radius = 0.16
-	kafa_agi.height = 0.32
-	kafa.mesh = kafa_agi
-	kafa.material_override = kafa_malzeme
-	kafa.position = Vector3(0.0, 1.56, 0.0)
-	ziyaretci_dugumu.add_child(kafa)
+	# ziyaretci_bekleme.fbx icindeki bekleme animasyonunu ayni iskelete "bekleme" olarak ekle
+	var bekleme_sahne: PackedScene = load("res://modeller/ziyaretci_bekleme.fbx") as PackedScene
+	if bekleme_sahne != null:
+		var gecici_dugum: Node = bekleme_sahne.instantiate()
+		if gecici_dugum != null:
+			var bekleme_oynatici: AnimationPlayer = gecici_dugum.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if bekleme_oynatici != null:
+				var bekleme_adi: String = en_uygun_animasyonu_bul(bekleme_oynatici)
+				if bekleme_adi != "":
+					var orijinal_bekleme: Animation = bekleme_oynatici.get_animation(bekleme_adi)
+					if orijinal_bekleme != null:
+						var bekleme_kopya: Animation = orijinal_bekleme.duplicate() as Animation
+						if bekleme_kopya != null:
+							bekleme_kopya.loop_mode = Animation.LOOP_LINEAR
+							if kutuphane.has_animation("bekleme"):
+								kutuphane.remove_animation("bekleme")
+							kutuphane.add_animation("bekleme", bekleme_kopya)
+			gecici_dugum.queue_free()
 
-	# Yassi silindir sapka
-	var sapka := MeshInstance3D.new()
-	sapka.name = "Sapka"
-	var sapka_agi := CylinderMesh.new()
-	sapka_agi.top_radius = 0.24
-	sapka_agi.bottom_radius = 0.26
-	sapka_agi.height = 0.08
-	sapka.mesh = sapka_agi
-	sapka.material_override = sapka_malzeme
-	sapka.position = Vector3(0.0, 1.71, 0.0)
-	ziyaretci_dugumu.add_child(sapka)
 
-	add_child(ziyaretci_dugumu)
+func ziyaretci_anim_oynat(anim_adi: String, gecis: float = 0.2) -> void:
+	# Guvenli sekilde ziyaretci animasyonu oynat
+	if ziyaretci_anim_oynatici != null and ziyaretci_anim_oynatici.has_animation(anim_adi):
+		ziyaretci_anim_oynatici.play(anim_adi, gecis)
+
+
+func ziyaretci_tween_durdur() -> void:
+	# Aktif ziyaretci yurume/donus tween'ini guvenli sekilde iptal et
+	if ziyaretci_tween != null and ziyaretci_tween.is_valid():
+		ziyaretci_tween.kill()
+	ziyaretci_tween = null
 
 
 func panel_stili_olustur(ic_bosluk_x: float, ic_bosluk_y: float) -> StyleBoxFlat:
@@ -1706,10 +1795,16 @@ func salter_tiklaninca() -> void:
 	if gorevli_notu_paneli != null:
 		gorevli_notu_paneli.visible = false
 
-	# Kirmizi salter kolunu asagi indir
-	if salter_kolu != null:
-		var kol_anim := create_tween()
-		kol_anim.tween_property(salter_kolu, "rotation:x", deg_to_rad(45.0), 0.3)
+	# Salter kolunu 0.35 saniyede asagi indir (gercekci model animasyonu veya egim yedegi)
+	if salter_anim_oynatici != null and salter_anim_adi != "":
+		var salter_anim: Animation = salter_anim_oynatici.get_animation(salter_anim_adi)
+		var oynatma_hizi: float = (salter_anim.length / 0.35) if (salter_anim != null and salter_anim.length > 0.01) else 2.38
+		salter_anim_oynatici.play(salter_anim_adi, -1.0, oynatma_hizi)
+		await get_tree().create_timer(0.35).timeout
+	elif salter_modeli != null:
+		var egim_tween: Tween = create_tween()
+		egim_tween.tween_property(salter_modeli, "rotation:x", deg_to_rad(18.0), 0.35)
+		await egim_tween.finished
 
 	# Ekrani 1 saniyede siyaha soldur
 	karartma_perdesi.color = Color(0.0, 0.0, 0.0, 0.0)
@@ -1845,8 +1940,13 @@ func oyunu_baslat() -> void:
 
 
 func oyunu_yeniden_baslat() -> void:
-	# Calisan sesleri, tren gecisini ve radyo gecis tween'ini temiz sifirla
+	# Calisan sesleri, tren gecisini, ziyaretci animasyonunu ve radyo tween'ini temiz sifirla
 	ziyaretci_sesini_durdur()
+	ziyaretci_tween_durdur()
+	if ziyaretci_anim_oynatici != null:
+		ziyaretci_anim_oynatici.stop()
+	if ziyaretci_dugumu != null:
+		ziyaretci_dugumu.visible = false
 	telefon_zilini_durdur()
 	treni_sifirla()
 	if radyo_tween != null and radyo_tween.is_valid():
@@ -1859,11 +1959,35 @@ func oyunu_yeniden_baslat() -> void:
 
 
 func ziyaretciyi_gecikmeli_getir() -> void:
-	# 2 saniye bekle ve ilk ziyaretciyi pencere disinda goster
+	# 2 saniye bekle ve ziyaretciyi pencerenin sol disindan iceri yurut
 	await get_tree().create_timer(2.0).timeout
+	if vardiya_bitti:
+		return
+	if ziyaretci_dugumu != null:
+		ziyaretci_tween_durdur()
+		ziyaretci_dugumu.position = Vector3(ziyaretci_sol_x, ziyaretci_baslangic_y, ziyaretci_baslangic_z)
+		ziyaretci_dugumu.rotation = Vector3(0.0, PI * 0.5, 0.0)
+		ziyaretci_dugumu.visible = true
+		ziyaretci_anim_oynat("yurume", 0.1)
+
+		ziyaretci_tween = create_tween()
+		ziyaretci_tween.set_trans(Tween.TRANS_LINEAR)
+		ziyaretci_tween.tween_property(ziyaretci_dugumu, "position:x", ziyaretci_orta_x, ziyaretci_yurume_suresi)
+		await ziyaretci_tween.finished
+		if vardiya_bitti:
+			return
+
+		# Pencere ortasina varinca oyuncuya don ve bekleme animasyonuna gec
+		ziyaretci_tween = create_tween()
+		ziyaretci_tween.set_trans(Tween.TRANS_SINE)
+		ziyaretci_tween.tween_property(ziyaretci_dugumu, "rotation:y", 0.0, ziyaretci_donus_suresi)
+		ziyaretci_anim_oynat("bekleme", 0.2)
+		await ziyaretci_tween.finished
+		if vardiya_bitti:
+			return
+
 	ziyaretci_aktif = true
 	karar_verildi = false
-	ziyaretci_dugumu.visible = true
 	konusan_adi.text = METINLER["ziyaretci_adi"]
 	diyalog_metni.text = METINLER["ziyaretci_ilk_soz"]
 	diyalog_buton_kutusu.visible = true
@@ -1876,6 +2000,28 @@ func ziyaretciyi_gecikmeli_getir() -> void:
 		diyalog_paneli.visible = true
 		if kamera_dugumu != null:
 			kamera_dugumu.pencere_moduna_gec()
+
+
+func ziyaretciyi_ugurla() -> void:
+	# Karar sonrasi ziyaretciyi saga dondurup yuruyerek gorus alanindan cikar
+	if ziyaretci_dugumu == null:
+		return
+	ziyaretci_tween_durdur()
+	ziyaretci_tween = create_tween()
+	ziyaretci_tween.set_trans(Tween.TRANS_SINE)
+	ziyaretci_tween.tween_property(ziyaretci_dugumu, "rotation:y", PI * 0.5, ziyaretci_donus_suresi)
+	ziyaretci_anim_oynat("yurume", 0.2)
+	await ziyaretci_tween.finished
+	if vardiya_bitti or ziyaretci_dugumu == null:
+		return
+	ziyaretci_tween = create_tween()
+	ziyaretci_tween.set_trans(Tween.TRANS_LINEAR)
+	ziyaretci_tween.tween_property(ziyaretci_dugumu, "position:x", ziyaretci_sag_x, ziyaretci_yurume_suresi)
+	await ziyaretci_tween.finished
+	if ziyaretci_dugumu != null:
+		ziyaretci_dugumu.visible = false
+	if ziyaretci_anim_oynatici != null:
+		ziyaretci_anim_oynatici.stop()
 
 
 func ziyaretciyi_sorgula() -> void:
@@ -1916,11 +2062,11 @@ func sonuc_goster(mesaj: String) -> void:
 	konusan_adi.text = METINLER["sonuc_baslik"]
 	diyalog_metni.text = mesaj
 	diyalog_buton_kutusu.visible = false
-	# 2 saniye sonra ziyaretciyi ve paneli gizle, kamerayi serbest bakinmaya dondur
+	# 2 saniye sonra paneli gizle, ziyaretciyi saga yurut ve kamerayi serbest bakinmaya dondur
 	await get_tree().create_timer(2.0).timeout
 	ziyaretci_aktif = false
-	ziyaretci_dugumu.visible = false
 	diyalog_paneli.visible = false
+	ziyaretciyi_ugurla()
 	if kamera_dugumu != null:
 		await kamera_dugumu.pencere_modundan_cik()
 	# Ziyaretci gittikten 2 saniye sonra brosu masaya getir
