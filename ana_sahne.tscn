@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cuupwjj28kb16" path="res://ana_sahne.gd" id="1_ana"]
 [ext_resource type="PackedScene" uid="uid://bs3yrmvgt6dkv" path="res://modeller/masalambasi.glb" id="2_lamba"]
 [ext_resource type="PackedScene" uid="uid://bevi0pkewj57c" path="res://modeller/ofis_masasi.glb" id="3_masa"]
+[ext_resource type="Script" uid="uid://cn1w0073ainn2" path="res://kamera_kontrol.gd" id="4_kamera"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
@@ -77,11 +78,24 @@ size = Vector3(1.5, 1.2, 0.15)
 material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(1.5, 1.2, 0.15)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_zemin_tavan"]
+size = Vector3(5, 0.1, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_duvar_on_arka"]
+size = Vector3(5, 3, 0.15)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_duvar_yan"]
+size = Vector3(0.15, 3, 4.4)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
+radius = 0.3
+height = 1.7
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_masa_tabla"]
-size = Vector3(1.61, 0.03, 0.84)
+size = Vector3(1.865, 0.04, 0.977)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_masa_alt"]
-size = Vector3(1.53, 0.76, 0.76)
+size = Vector3(1.78, 0.875, 0.88)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kup"]
 size = Vector3(0.12, 0.12, 0.12)
@@ -149,19 +163,19 @@ albedo_color = Color(0.24, 0.15, 0.09, 1)
 roughness = 0.75
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_taban"]
-size = Vector3(0.275, 0.012, 0.33)
+size = Vector3(0.32, 0.014, 0.44)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_arka"]
-size = Vector3(0.275, 0.085, 0.012)
+size = Vector3(0.32, 0.098, 0.014)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_yan"]
-size = Vector3(0.012, 0.085, 0.33)
+size = Vector3(0.014, 0.098, 0.44)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_on"]
-size = Vector3(0.3, 0.1, 0.05)
+size = Vector3(0.35, 0.115, 0.055)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_taban"]
-size = Vector3(0.275, 0.02, 0.33)
+size = Vector3(0.32, 0.02, 0.44)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_fener"]
 size = Vector3(0.2, 0.08, 0.08)
@@ -241,22 +255,52 @@ light_color = Color(0.45, 0.62, 0.95, 1)
 light_energy = 0.45
 omni_range = 4.2
 
+[node name="OdaCarpisma" type="StaticBody3D" parent="Oda" unique_id=1900001001]
+collision_layer = 1
+collision_mask = 0
+
+[node name="ZeminCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.05, 0)
+shape = SubResource("BoxShape3D_zemin_tavan")
+
+[node name="TavanCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
+shape = SubResource("BoxShape3D_zemin_tavan")
+
+[node name="ArkaDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 2.2)
+shape = SubResource("BoxShape3D_duvar_on_arka")
+
+[node name="OnDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -2.2)
+shape = SubResource("BoxShape3D_duvar_on_arka")
+
+[node name="SolDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001006]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.5, 0)
+shape = SubResource("BoxShape3D_duvar_yan")
+
+[node name="SagDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.5, 0)
+shape = SubResource("BoxShape3D_duvar_yan")
+
 [node name="Masa" parent="." unique_id=133155911 instance=ExtResource("3_masa")]
-transform = Transform3D(0, 0, -0.38, 0, 0.38, 0, 0.38, 0, 0, 0, 0.002, -1.1)
+transform = Transform3D(0, 0, -0.44, 0, 0.44, 0, 0.44, 0, 0, 0, 0.002, -1.607)
 
 [node name="MasaCarpisma" type="StaticBody3D" parent="." unique_id=1920206948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.607)
+collision_layer = 1
+collision_mask = 0
 
 [node name="MasaTablaCarpisma" type="CollisionShape3D" parent="MasaCarpisma" unique_id=804939589]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.775, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.895, 0)
 shape = SubResource("BoxShape3D_masa_tabla")
 
 [node name="MasaAltCarpisma" type="CollisionShape3D" parent="MasaCarpisma" unique_id=1154062120]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, -0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4375, -0.02)
 shape = SubResource("BoxShape3D_masa_alt")
 
 [node name="Lamba" type="Node3D" parent="." unique_id=858623798]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0.79, -1.22)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.718, 0.915, -1.746)
 
 [node name="LambaModeli" parent="Lamba" unique_id=1209101975 instance=ExtResource("2_lamba")]
 transform = Transform3D(0.045205444, 0, -0.02711519, 0, 0.052713998, 0, 0.02711519, 0, 0.045205444, -0.0072000027, 0.18230003, 0.0015000105)
@@ -277,7 +321,9 @@ light_energy = 0.65
 omni_range = 1.6
 
 [node name="EtkilesimKubu" type="StaticBody3D" parent="." unique_id=701077181 groups=["etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, -1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.975, -1.491)
+collision_layer = 2
+collision_mask = 0
 
 [node name="CarpismaSekli" type="CollisionShape3D" parent="EtkilesimKubu" unique_id=1258239095]
 shape = SubResource("BoxShape3D_kup")
@@ -296,7 +342,9 @@ font_size = 72
 outline_size = 18
 
 [node name="Bros" type="StaticBody3D" parent="." unique_id=473755302 groups=["etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.805, -0.95)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.324, 0.93, -1.433)
+collision_layer = 2
+collision_mask = 0
 
 [node name="BrosCarpisma" type="CollisionShape3D" parent="Bros" unique_id=1792433146]
 shape = SubResource("CylinderShape3D_bros")
@@ -319,7 +367,9 @@ autowrap_mode = 2
 width = 230.0
 
 [node name="Telefon" type="StaticBody3D" parent="." unique_id=1984350421 groups=["etkilesim", "telefon"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0.79, -1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.718, 0.915, -1.665)
+collision_layer = 2
+collision_mask = 0
 
 [node name="TelefonCarpisma" type="CollisionShape3D" parent="Telefon" unique_id=1241197986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0)
@@ -337,6 +387,8 @@ mesh = SubResource("CylinderMesh_telefon_ahize")
 
 [node name="Salter" type="StaticBody3D" parent="." unique_id=1584113046 groups=["etkilesim", "salter"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 1.28, -2.09)
+collision_layer = 2
+collision_mask = 0
 
 [node name="SalterCarpisma" type="CollisionShape3D" parent="Salter" unique_id=1471542280]
 shape = SubResource("BoxShape3D_salter")
@@ -359,25 +411,27 @@ material_override = SubResource("StandardMaterial3D_salter_kol")
 mesh = SubResource("BoxMesh_salter_tutamac")
 
 [node name="Cekmece" type="StaticBody3D" parent="." unique_id=1631790155 groups=["cekmece", "etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.584, 0.686, -0.717)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.676, 0.794, -1.163)
+collision_layer = 2
+collision_mask = 0
 
 [node name="CekmeceTaban" type="MeshInstance3D" parent="Cekmece" unique_id=1575538173]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.036, -0.17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.042, -0.225)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_taban")
 
 [node name="CekmeceArka" type="MeshInstance3D" parent="Cekmece" unique_id=2009516699]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.33)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.44)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_arka")
 
 [node name="CekmeceSol" type="MeshInstance3D" parent="Cekmece" unique_id=2082663139]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.131, 0, -0.17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.153, 0, -0.225)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_yan")
 
 [node name="CekmeceSag" type="MeshInstance3D" parent="Cekmece" unique_id=1855333964]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.131, 0, -0.17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.153, 0, -0.225)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_yan")
 
@@ -386,11 +440,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.01)
 shape = SubResource("BoxShape3D_cekmece_on")
 
 [node name="CekmeceTabanCarpisma" type="CollisionShape3D" parent="Cekmece" unique_id=1232883295]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.036, -0.17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.042, -0.225)
 shape = SubResource("BoxShape3D_cekmece_taban")
 
 [node name="UVFener" type="StaticBody3D" parent="Cekmece" unique_id=289314036 groups=["etkilesim", "uv_feneri"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.006, -0.12)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.011, -0.14)
+collision_layer = 2
+collision_mask = 0
 
 [node name="FenerCarpisma" type="CollisionShape3D" parent="Cekmece/UVFener" unique_id=997238533]
 shape = SubResource("BoxShape3D_fener")
@@ -405,3 +461,20 @@ mesh = SubResource("CylinderMesh_fener_govde")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.082, 0, 0)
 material_override = SubResource("StandardMaterial3D_fener_uc")
 mesh = SubResource("SphereMesh_fener_uc")
+
+[node name="SandalyeNoktasi" type="Marker3D" parent="." unique_id=1900002001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)
+
+[node name="Oyuncu" type="CharacterBody3D" parent="." unique_id=1900002002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)
+collision_layer = 4
+collision_mask = 1
+
+[node name="OyuncuCarpisma" type="CollisionShape3D" parent="Oyuncu" unique_id=1900002003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("CapsuleShape3D_oyuncu")
+
+[node name="OyuncuKamerasi" type="Camera3D" parent="Oyuncu" unique_id=1900002004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+near = 0.05
+script = ExtResource("4_kamera")

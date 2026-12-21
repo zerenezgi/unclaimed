@@ -8,6 +8,17 @@ signal salter_tiklandi
 signal cekmece_tiklandi
 signal uv_feneri_tiklandi
 
+# Hareket ve etkilesim sabitleri (kolay ayar icin en ustte)
+const hareket_hizi: float = 1.6
+const tus_ileri: Key = KEY_W
+const tus_geri: Key = KEY_S
+const tus_sol: Key = KEY_A
+const tus_sag: Key = KEY_D
+const isin_mesafesi: float = 2.6
+const sandalye_gecis_suresi: float = 0.6
+const pencere_gecis_suresi: float = 0.8
+const goz_yuksekligi: float = 1.35
+
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
 # Inceleme sirasinda nesne dondurme hassasiyeti
@@ -17,8 +28,12 @@ var yatay_aci: float = 0.0
 var dikey_aci: float = 0.0
 # Imlecin yakali olup olmadigini tutar
 var imlec_yakali: bool = true
-# Telefon karar paneli acikken tum kamera ve etkilesimleri kilitler
+# Telefon karar paneli veya menuler acikken tum kamera ve hareketi kilitler
 var kilitli: bool = false
+
+# Oyuncu govdesi ve baslangic sandalye noktasi referanslari
+var oyuncu_govdesi: CharacterBody3D
+var sandalye_noktasi: Marker3D
 
 # Pencere modu durum degiskenleri
 var pencere_modu: bool = false
@@ -55,16 +70,23 @@ var uv_slotu: Button
 
 
 func _ready() -> void:
-	# Bu kamerayi aktif kamera olarak ayarla
+	# Bu kamerayi aktif kamera olarak ayarla ve yakin duzlemi ayarla
 	current = true
+	near = 0.05
 	# Donus sirasini YXZ yaparak eksen kaymasini onle
 	rotation_order = EULER_ORDER_YXZ
 
-	# Kameranin altina ileri bakan bir RayCast3D ekle
+	# Ust dugum CharacterBody3D oyuncu govdesidir
+	oyuncu_govdesi = get_parent() as CharacterBody3D
+
+	# Kameranin altina ileri bakan bir RayCast3D ekle (katman 1 engel + katman 2 etkilesim)
 	isin = RayCast3D.new()
 	isin.name = "BakmaIsini"
-	isin.target_position = Vector3(0.0, 0.0, -5.0)
+	isin.target_position = Vector3(0.0, 0.0, -isin_mesafesi)
+	isin.collision_mask = 3
 	isin.enabled = true
+	if oyuncu_govdesi != null:
+		isin.add_exception(oyuncu_govdesi)
 	add_child(isin)
 
 	# Inceleme modunda nesnenin duracagi kamera onu noktasi
@@ -84,11 +106,26 @@ func _ready() -> void:
 	add_child(inceleme_isigi)
 
 	# Kapatma butonuna tiklaninca inceleme modundan cik
-	if kapat_butonu != null:
+	if kapat_butonu != null and not kapat_butonu.pressed.is_connected(inceleme_bitir):
 		kapat_butonu.pressed.connect(inceleme_bitir)
 
 	# Oyun basladiginda fare imlecini yakala
 	imlec_ayarla(true)
+
+
+func baslangic_konumuna_yerlestir() -> void:
+	# Oyuncuyu SandalyeNoktasi konumuna ve bakis yonune yerlestir
+	var hedef_yatay: float = 0.0
+	if sandalye_noktasi != null:
+		hedef_yatay = sandalye_noktasi.rotation.y
+		if oyuncu_govdesi != null:
+			oyuncu_govdesi.position = Vector3(sandalye_noktasi.position.x, 0.0, sandalye_noktasi.position.z)
+			oyuncu_govdesi.rotation = Vector3(0.0, hedef_yatay, 0.0)
+			oyuncu_govdesi.velocity = Vector3.ZERO
+	yatay_aci = hedef_yatay
+	dikey_aci = 0.0
+	position = Vector3(0.0, goz_yuksekligi, 0.0)
+	rotation = Vector3.ZERO if oyuncu_govdesi != null else Vector3(0.0, hedef_yatay, 0.0)
 
 
 func imlec_ayarla(yakala: bool) -> void:
@@ -111,30 +148,54 @@ func kilitle(durum: bool) -> void:
 
 
 func pencere_moduna_gec() -> void:
-	# Eski serbest bakinma konumunu ve acilarini sakla
-	eski_kamera_konumu = position
-	eski_yatay_aci = wrapf(yatay_aci, -PI, PI)
-	eski_dikey_aci = dikey_aci
-	# En kisa aciyla donmek icin mevcut yatay aciyi normalize et
-	rotation.y = eski_yatay_aci
-
 	# Pencere modunu ac, crosshair'i gizle ve imleci gorunur yap
 	pencere_modu = true
-	pencere_etkilesimi_acik = true
+	pencere_etkilesimi_acik = false
 	kamera_geciste = true
+	if oyuncu_govdesi != null:
+		oyuncu_govdesi.velocity = Vector3.ZERO
 	if crosshair != null:
 		crosshair.visible = false
 	imlec_ayarla(false)
 
-	# 0.8 saniyede pencereye dogru hafif one ve asagi egik sekilde gec
-	var gecis := create_tween()
+	# Hedef sandalye konumunu ve acisini oku
+	var hedef_konum: Vector3 = Vector3(0.0, 0.0, 0.15)
+	var hedef_yatay: float = 0.0
+	if sandalye_noktasi != null:
+		hedef_konum = Vector3(sandalye_noktasi.position.x, 0.0, sandalye_noktasi.position.z)
+		hedef_yatay = sandalye_noktasi.rotation.y
+
+	# 1. asama: 0.6 saniyede oyuncuyu SandalyeNoktasi'na yurut ve pencereye cevir
+	if oyuncu_govdesi != null:
+		var mevcut_yatay: float = wrapf(oyuncu_govdesi.rotation.y, -PI, PI)
+		oyuncu_govdesi.rotation.y = mevcut_yatay
+		var en_kisa_hedef: float = mevcut_yatay + wrapf(hedef_yatay - mevcut_yatay, -PI, PI)
+
+		var donus_gecisi: Tween = create_tween()
+		donus_gecisi.set_parallel(true)
+		donus_gecisi.set_trans(Tween.TRANS_SINE)
+		donus_gecisi.set_ease(Tween.EASE_IN_OUT)
+		donus_gecisi.tween_property(oyuncu_govdesi, "position", hedef_konum, sandalye_gecis_suresi)
+		donus_gecisi.tween_property(oyuncu_govdesi, "rotation:y", en_kisa_hedef, sandalye_gecis_suresi)
+		donus_gecisi.tween_property(self, "position", Vector3(0.0, goz_yuksekligi, 0.0), sandalye_gecis_suresi)
+		donus_gecisi.tween_property(self, "rotation", Vector3.ZERO, sandalye_gecis_suresi)
+		await donus_gecisi.finished
+		yatay_aci = hedef_yatay
+		dikey_aci = 0.0
+
+	# 2. asama: 0.8 saniyede pencereye dogru hafif one ve asagi egik konuma gec
+	eski_kamera_konumu = position
+	eski_yatay_aci = hedef_yatay
+	eski_dikey_aci = 0.0
+	var gecis: Tween = create_tween()
 	gecis.set_parallel(true)
 	gecis.set_trans(Tween.TRANS_SINE)
 	gecis.set_ease(Tween.EASE_IN_OUT)
-	gecis.tween_property(self, "position", Vector3(0.0, 1.38, -0.05), 0.8)
-	gecis.tween_property(self, "rotation", Vector3(deg_to_rad(-14.0), 0.0, 0.0), 0.8)
+	gecis.tween_property(self, "position", Vector3(0.0, goz_yuksekligi + 0.03, -0.20), pencere_gecis_suresi)
+	gecis.tween_property(self, "rotation", Vector3(deg_to_rad(-14.0), 0.0, 0.0), pencere_gecis_suresi)
 	await gecis.finished
 	kamera_geciste = false
+	pencere_etkilesimi_acik = true
 
 
 func pencere_modundan_cik() -> void:
@@ -143,18 +204,18 @@ func pencere_modundan_cik() -> void:
 	pencere_etkilesimi_acik = false
 	kamera_geciste = true
 
-	# 0.8 saniyede eski serbest bakinma konumuna ve acisina don
-	var gecis := create_tween()
+	# 0.8 saniyede kamerayi SandalyeNoktasi goz konumuna ve duz aciya dondur
+	var gecis: Tween = create_tween()
 	gecis.set_parallel(true)
 	gecis.set_trans(Tween.TRANS_SINE)
 	gecis.set_ease(Tween.EASE_IN_OUT)
-	gecis.tween_property(self, "position", eski_kamera_konumu, 0.8)
-	gecis.tween_property(self, "rotation", Vector3(eski_dikey_aci, eski_yatay_aci, 0.0), 0.8)
+	gecis.tween_property(self, "position", Vector3(0.0, goz_yuksekligi, 0.0), pencere_gecis_suresi)
+	gecis.tween_property(self, "rotation", Vector3.ZERO, pencere_gecis_suresi)
 	await gecis.finished
 
-	# Acilari geri yukle, serbest bakinma moduna don ve imleci yakala
-	yatay_aci = eski_yatay_aci
-	dikey_aci = eski_dikey_aci
+	# Acilari guncelle; oyuncu SandalyeNoktasi'nda kalir ve WASD tekrar acilir
+	yatay_aci = sandalye_noktasi.rotation.y if sandalye_noktasi != null else 0.0
+	dikey_aci = 0.0
 	pencere_modu = false
 	kamera_geciste = false
 	if crosshair != null:
@@ -164,9 +225,10 @@ func pencere_modundan_cik() -> void:
 
 func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
 	# Fare konumundan 3D dunyaya isin at ve "etkilesim" grubundaki nesneyi bul
-	var baslangic := project_ray_origin(fare_konumu)
-	var yon := project_ray_normal(fare_konumu)
-	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 6.0)
+	var baslangic: Vector3 = project_ray_origin(fare_konumu)
+	var yon: Vector3 = project_ray_normal(fare_konumu)
+	var sorgu: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 6.0)
+	sorgu.collision_mask = 3
 	var sonuc: Dictionary = get_world_3d().direct_space_state.intersect_ray(sorgu)
 	if sonuc.is_empty():
 		return null
@@ -339,18 +401,45 @@ func _input(olay: InputEvent) -> void:
 					inceleme_baslat(hedef)
 				return
 
-	# Imlec yakaliysa fare hareketini kamera acisina cevir
+	# Imlec yakaliysa fare hareketini yatayda govdeye, dikeyde kameraya uygula
 	if olay is InputEventMouseMotion and imlec_yakali:
 		yatay_aci -= olay.relative.x * hassasiyet
 		# Dikey aciyi -60 ile +60 derece arasinda sinirla
 		dikey_aci = clamp(dikey_aci - olay.relative.y * hassasiyet, deg_to_rad(-60.0), deg_to_rad(60.0))
-		rotation = Vector3(dikey_aci, yatay_aci, 0.0)
+		if oyuncu_govdesi != null:
+			oyuncu_govdesi.rotation.y = yatay_aci
+			rotation = Vector3(dikey_aci, 0.0, 0.0)
+		else:
+			rotation = Vector3(dikey_aci, yatay_aci, 0.0)
 
 
 func _physics_process(_delta: float) -> void:
-	# Inceleme modundayken, pencere modundayken, geciste veya kilitliyken RayCast kontrolu yapma
-	if inceleme_modu or kilitli or pencere_modu or kamera_geciste:
+	# Inceleme modundayken, pencere modundayken, geciste, kilitliyken veya imlec serbestken hareket ve RayCast durur
+	if inceleme_modu or kilitli or pencere_modu or kamera_geciste or not imlec_yakali:
+		if oyuncu_govdesi != null:
+			oyuncu_govdesi.velocity = Vector3.ZERO
 		return
+
+	# WASD hareketini yalnizca serbest bakinma modunda uygula
+	if oyuncu_govdesi != null:
+		var girdi: Vector2 = Vector2.ZERO
+		if Input.is_key_pressed(tus_ileri):
+			girdi.y -= 1.0
+		if Input.is_key_pressed(tus_geri):
+			girdi.y += 1.0
+		if Input.is_key_pressed(tus_sol):
+			girdi.x -= 1.0
+		if Input.is_key_pressed(tus_sag):
+			girdi.x += 1.0
+
+		var yon: Vector3 = (oyuncu_govdesi.global_transform.basis * Vector3(girdi.x, 0.0, girdi.y))
+		yon.y = 0.0
+		if yon.length_squared() > 0.0:
+			yon = yon.normalized() * hareket_hizi
+		oyuncu_govdesi.velocity = yon
+		oyuncu_govdesi.move_and_slide()
+		# Yer cekimi yok; oyuncu zemin duzleminde sabit kalsin
+		oyuncu_govdesi.position.y = 0.0
 
 	# Referanslar hazir degilse kontrol yapma
 	if crosshair == null or isin == null:

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d174k3w21p72s"
-path="res://.godot/imported/watch.glb-f2d5a5392c23584043fb3b31a9d9061e.scn"
+uid="uid://bnc20q2q2kd5g"
+path="res://.godot/imported/yeni saat.glb-37edb4dd64ffa13aafd3e61008d33d7a.scn"
 
 [deps]
 
-source_file="res://modeller/watch.glb"
-dest_files=["res://.godot/imported/watch.glb-f2d5a5392c23584043fb3b31a9d9061e.scn"]
+source_file="res://modeller/yeni saat.glb"
+dest_files=["res://.godot/imported/yeni saat.glb-37edb4dd64ffa13aafd3e61008d33d7a.scn"]
 
 [params]
 

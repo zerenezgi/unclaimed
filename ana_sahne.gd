@@ -1,8 +1,5 @@
 extends Node3D
 
-# Kamera kontrol scriptini yukle
-const KameraKontrol = preload("res://kamera_kontrol.gd")
-
 # Ses seviyeleri (dB cinsinden)
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
@@ -77,6 +74,9 @@ const uv_mesafe_siniri: float = 0.12
 
 # .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
 @onready var masa_dugumu: Node3D = $Masa
+@onready var sandalye_noktasi: Marker3D = $SandalyeNoktasi
+@onready var oyuncu_dugumu: CharacterBody3D = $Oyuncu
+@onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
@@ -91,7 +91,6 @@ var uv_isigi: OmniLight3D
 var uv_slotu: Button
 var uv_halkasi: Panel
 var ziyaretci_dugumu: Node3D
-var kamera_dugumu: Camera3D
 var diyalog_paneli: PanelContainer
 var konusan_adi: Label
 var diyalog_metni: Label
@@ -140,7 +139,7 @@ func _ready() -> void:
 func sahne_nesnelerini_hazirla() -> void:
 	# Cekmece acilma/kapanma mesafesini .tscn konumundan oku (transform degistirilmez)
 	cekmece_kapali_z = cekmece_dugumu.position.z
-	cekmece_acik_z = cekmece_kapali_z + 0.30
+	cekmece_acik_z = cekmece_kapali_z + 0.40
 
 	# Masa modelinin dokusunu koruyup roughness degerini ayarla (cekmeceden once)
 	masa_malzemesini_ayarla(masa_dugumu)
@@ -1023,25 +1022,32 @@ func arayuz_kur() -> Dictionary:
 
 
 func kamera_kur(arayuz: Dictionary) -> void:
-	# Sandalye konumunda first-person kamera olustur
-	var kamera: Camera3D = KameraKontrol.new()
-	kamera.name = "OyuncuKamerasi"
-	kamera.position = Vector3(0.0, 1.35, 0.15)
-	# Arayuz referanslarini kameraya bagla
-	kamera.crosshair = arayuz["crosshair"]
-	kamera.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
-	kamera.kapat_butonu = arayuz["kapat_butonu"]
-	kamera.uv_slotu = arayuz["uv_slotu"]
-	kamera.diyalog_paneli = diyalog_paneli
-	# Inceleme modu, telefon ve salter sinyallerini bagla, kamera referansini sakla
-	kamera.inceleme_basladi.connect(inceleme_baslayinca)
-	kamera.inceleme_bitti.connect(inceleme_bitince)
-	kamera.telefon_tiklandi.connect(telefon_tiklaninca)
-	kamera.salter_tiklandi.connect(salter_tiklaninca)
-	kamera.cekmece_tiklandi.connect(cekmece_tiklaninca)
-	kamera.uv_feneri_tiklandi.connect(uv_feneri_tiklaninca)
-	kamera_dugumu = kamera
-	add_child(kamera)
+	# .tscn icindeki Oyuncu/OyuncuKamerasi dugumune arayuz ve sinyalleri bagla
+	if kamera_dugumu == null:
+		return
+	kamera_dugumu.oyuncu_govdesi = oyuncu_dugumu
+	kamera_dugumu.sandalye_noktasi = sandalye_noktasi
+	kamera_dugumu.crosshair = arayuz["crosshair"]
+	kamera_dugumu.inceleme_arayuzu = arayuz["inceleme_arayuzu"]
+	kamera_dugumu.kapat_butonu = arayuz["kapat_butonu"]
+	kamera_dugumu.uv_slotu = arayuz["uv_slotu"]
+	kamera_dugumu.diyalog_paneli = diyalog_paneli
+
+	# Kapatma butonu _ready sirasinda henuz atanmadigi icin burada bagla
+	var kapat_butonu: Button = arayuz["kapat_butonu"]
+	if kapat_butonu != null and not kapat_butonu.pressed.is_connected(kamera_dugumu.inceleme_bitir):
+		kapat_butonu.pressed.connect(kamera_dugumu.inceleme_bitir)
+
+	# Inceleme modu, telefon, salter, cekmece ve UV feneri sinyallerini bagla
+	kamera_dugumu.inceleme_basladi.connect(inceleme_baslayinca)
+	kamera_dugumu.inceleme_bitti.connect(inceleme_bitince)
+	kamera_dugumu.telefon_tiklandi.connect(telefon_tiklaninca)
+	kamera_dugumu.salter_tiklandi.connect(salter_tiklaninca)
+	kamera_dugumu.cekmece_tiklandi.connect(cekmece_tiklaninca)
+	kamera_dugumu.uv_feneri_tiklandi.connect(uv_feneri_tiklaninca)
+
+	# Oyuncuyu SandalyeNoktasi konumuna ve bakis acisina yerlestir
+	kamera_dugumu.baslangic_konumuna_yerlestir()
 
 
 func ust_not_goster(metin: String, sure: float) -> void:
@@ -1152,10 +1158,11 @@ func _physics_process(_delta: float) -> void:
 	if uv_halkasi != null:
 		uv_halkasi.position = fare_konumu - uv_halkasi.size * 0.5
 
-	# Fare konumundan incelenen nesneye isin at
-	var baslangic := kamera_dugumu.project_ray_origin(fare_konumu)
-	var yon := kamera_dugumu.project_ray_normal(fare_konumu)
-	var sorgu := PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 2.0)
+	# Fare konumundan incelenen nesneye isin at (oyuncu kapsulunu yoksay)
+	var baslangic: Vector3 = kamera_dugumu.project_ray_origin(fare_konumu)
+	var yon: Vector3 = kamera_dugumu.project_ray_normal(fare_konumu)
+	var sorgu: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 2.0)
+	sorgu.collision_mask = 3
 	var sonuc: Dictionary = get_world_3d().direct_space_state.intersect_ray(sorgu)
 
 	if not sonuc.is_empty() and sonuc.get("collider") == kamera_dugumu.incelenen_nesne:

@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm8qr788vqm87"
-path.s3tc="res://.godot/imported/watch_BODY_Base_color.png-030c1275c5222d4ff2d436e42fb8a663.s3tc.ctex"
+uid="uid://chbucybfkxcpw"
+path.s3tc="res://.godot/imported/üst lamba_5.png-0803899adc5350b2b977f8884911a308.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ed167894d348e8be327422b18f5b4385"
+"md5": "75af3821255ee002b01093832329175e"
 }
 
 [deps]
 
-source_file="res://modeller/watch_BODY_Base_color.png"
-dest_files=["res://.godot/imported/watch_BODY_Base_color.png-030c1275c5222d4ff2d436e42fb8a663.s3tc.ctex"]
+source_file="res://modeller/üst lamba_5.png"
+dest_files=["res://.godot/imported/üst lamba_5.png-0803899adc5350b2b977f8884911a308.s3tc.ctex"]
 
 [params]
 
@@ -26,14 +26,14 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
-roughness/mode=0
-roughness/src_normal=""
+roughness/mode=1
+roughness/src_normal="res://modeller/üst lamba_5.png"
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2
