@@ -16,6 +16,9 @@
 [ext_resource type="Texture2D" path="res://gorseller/gar_arkaplan.jpeg" id="15_gar_arkaplan"]
 [ext_resource type="PackedScene" path="res://modeller/power_switch.glb" id="16_salter"]
 [ext_resource type="PackedScene" path="res://modeller/ziyaretci_yurume.fbx" id="17_ziyaretci"]
+[ext_resource type="PackedScene" path="res://modeller/brooch.glb" id="18_bros"]
+[ext_resource type="Texture2D" path="res://gorseller/muze_muhru.png" id="19_muze_muhru"]
+[ext_resource type="PackedScene" path="res://modeller/uv_flashlight.glb" id="20_uv_fener"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
@@ -120,23 +123,18 @@ size = Vector3(1.78, 0.875, 0.88)
 [sub_resource type="BoxShape3D" id="BoxShape3D_kup"]
 size = Vector3(0.185, 0.06, 0.24)
 
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_bros"]
-height = 0.05
-radius = 0.092
+[sub_resource type="BoxShape3D" id="BoxShape3D_bros"]
+size = Vector3(0.11, 0.055, 0.145)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bros"]
-albedo_color = Color(0.82, 0.64, 0.26, 1)
-metallic = 0.4
-roughness = 0.35
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_muze_muhru"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 1, 1, 0)
+albedo_texture = ExtResource("19_muze_muhru")
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_bros"]
-top_radius = 0.065
-bottom_radius = 0.065
-height = 0.03
-
-[sub_resource type="SystemFont" id="SystemFont_kalin"]
-font_weight = 900
-subpixel_positioning = 0
+[sub_resource type="QuadMesh" id="QuadMesh_muze_muhru"]
+material = SubResource("StandardMaterial3D_muze_muhru")
+size = Vector2(0.056, 0.056)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_telefon"]
 size = Vector3(0.28, 0.22, 0.26)
@@ -164,27 +162,7 @@ size = Vector3(0.35, 0.115, 0.055)
 size = Vector3(0.32, 0.02, 0.44)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_fener"]
-size = Vector3(0.2, 0.08, 0.08)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fener_govde"]
-albedo_color = Color(0.16, 0.1, 0.3, 1)
-emission_enabled = true
-emission = Color(0.04, 0.02, 0.08, 1)
-
-[sub_resource type="CylinderMesh" id="CylinderMesh_fener_govde"]
-top_radius = 0.024
-bottom_radius = 0.024
-height = 0.16
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fener_uc"]
-albedo_color = Color(0.75, 0.3, 1, 1)
-emission_enabled = true
-emission = Color(0.75, 0.3, 1, 1)
-emission_energy_multiplier = 2.0
-
-[sub_resource type="SphereMesh" id="SphereMesh_fener_uc"]
-radius = 0.022
-height = 0.044
+size = Vector3(0.22, 0.08, 0.08)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pencere_cerceve"]
 albedo_color = Color(0.16, 0.11, 0.08, 1)
@@ -291,6 +269,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.85, -1.95)
 light_color = Color(0.45, 0.62, 0.95, 1)
 light_energy = 0.45
 omni_range = 4.2
+
+[node name="TrenVagonIsigi" type="SpotLight3D" parent="Oda" unique_id=1900006001]
+transform = Transform3D(-1, 0, 0, 0, 0.984808, 0.173648, 0, 0.173648, -0.984808, -3.2, 1.95, -3.1)
+light_color = Color(1, 0.86, 0.62, 1)
+light_energy = 0.0
+spot_range = 7.5
+spot_angle = 38.0
 
 [node name="PencereCercevesi" type="Node3D" parent="Oda" unique_id=1900005001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.2)
@@ -414,29 +399,21 @@ shape = SubResource("BoxShape3D_kup")
 transform = Transform3D(0.07, 0, 0, 0, 0, 0.07, 0, -0.07, 0, 0, 0.0018, 0.0201)
 
 [node name="Bros" type="StaticBody3D" parent="." unique_id=473755302 groups=["etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.324, 0.93, -1.433)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.324, 0.933, -1.433)
 collision_layer = 2
 collision_mask = 0
 
 [node name="BrosCarpisma" type="CollisionShape3D" parent="Bros" unique_id=1792433146]
-shape = SubResource("CylinderShape3D_bros")
+shape = SubResource("BoxShape3D_bros")
 
-[node name="BrosGorunumu" type="MeshInstance3D" parent="Bros" unique_id=534962270]
-material_override = SubResource("StandardMaterial3D_bros")
-mesh = SubResource("CylinderMesh_bros")
+[node name="BrosModeli" parent="Bros" unique_id=1900006010 instance=ExtResource("18_bros")]
+transform = Transform3D(0.0024, 0, 0, 0, 0, 0.0024, 0, -0.0024, 0, 0, -0.0039, -0.0018)
 
-[node name="MuzeMuhruYazisi" type="Label3D" parent="Bros" unique_id=803209485]
-transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, -0.016, 0)
-pixel_size = 0.00052
-double_sided = false
-modulate = Color(0.92, 0.75, 1, 1)
-outline_modulate = Color(0.32, 0.05, 0.65, 1)
-text = "MÜZE MÜHRÜ"
-font = SubResource("SystemFont_kalin")
-font_size = 64
-outline_size = 20
-autowrap_mode = 2
-width = 230.0
+[node name="MuzeMuhruQuad" type="MeshInstance3D" parent="Bros" unique_id=1900006011]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, -0.02, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("QuadMesh_muze_muhru")
 
 [node name="Telefon" type="StaticBody3D" parent="." unique_id=1984350421 groups=["etkilesim", "telefon"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.36, 0.915, -1.65)
@@ -496,7 +473,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.042, -0.225)
 shape = SubResource("BoxShape3D_cekmece_taban")
 
 [node name="UVFener" type="StaticBody3D" parent="Cekmece" unique_id=289314036 groups=["etkilesim", "uv_feneri"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.011, -0.14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.014, -0.14)
 collision_layer = 2
 collision_mask = 0
 
@@ -504,15 +481,8 @@ collision_mask = 0
 shape = SubResource("BoxShape3D_fener")
 disabled = true
 
-[node name="FenerGovdesi" type="MeshInstance3D" parent="Cekmece/UVFener" unique_id=791655549]
-transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
-material_override = SubResource("StandardMaterial3D_fener_govde")
-mesh = SubResource("CylinderMesh_fener_govde")
-
-[node name="FenerUcu" type="MeshInstance3D" parent="Cekmece/UVFener" unique_id=289739553]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.082, 0, 0)
-material_override = SubResource("StandardMaterial3D_fener_uc")
-mesh = SubResource("SphereMesh_fener_uc")
+[node name="FenerModeli" parent="Cekmece/UVFener" unique_id=1900006020 instance=ExtResource("20_uv_fener")]
+transform = Transform3D(0, 0, 0.82, 0, 0.82, 0, -0.82, 0, 0, -0.02, 0, 0)
 
 [node name="SandalyeNoktasi" type="Marker3D" parent="." unique_id=1900002001]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.15)

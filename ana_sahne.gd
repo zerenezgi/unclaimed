@@ -3,14 +3,28 @@ extends Node3D
 # Yuvarlak crosshair ve _draw() ikon scriptini yukle
 const NisanGosterge = preload("res://nisan_gosterge.gd")
 
-# Ses seviyeleri (dB cinsinden) ve radyo gecis suresi (saniye)
+# Ses seviyeleri (dB cinsinden) ve gecis sureleri (saniye)
 const yagmur_ses: float = -6.0
-const muzik_ses: float = -27.0
+const muzik_ses: float = -19.0
+const ortam_fade_in_suresi: float = 2.5
 const radyo_gecis_suresi: float = 2.0
 const ziyaretci_ses_db: float = 0.0
 const telefon_ses_db: float = -2.0
 const tren_ses_db: float = -3.0
-const tren_titresim_siddeti: float = 0.006
+const tren_titresim_siddeti: float = 0.0018
+const tren_lamba_dalga_siddeti: float = 0.14
+const tren_vagon_isik_enerji: float = 1.8
+
+# Ortak noir UI renk paleti (yeni logodan)
+const renk_panel_arka: Color = Color(0.075, 0.10, 0.135, 0.90)
+const renk_pirinc: Color = Color(0.83, 0.61, 0.29, 1.0)
+const renk_krem_yazi: Color = Color(0.91, 0.87, 0.78, 1.0)
+const renk_murekkep: Color = Color(0.11, 0.13, 0.16, 1.0)
+const renk_parsomen: Color = Color(0.90, 0.85, 0.74, 1.0)
+const renk_fatura_kagit: Color = Color(0.91, 0.87, 0.77, 1.0)
+const renk_gazete_kagit: Color = Color(0.92, 0.88, 0.78, 1.0)
+const renk_uv_mor: Color = Color(0.55, 0.36, 0.96, 1.0)
+const renk_bakiye_uyari: Color = Color(0.68, 0.16, 0.14, 1.0)
 
 # Tren gecis zamanlama sabitleri
 const tren_ilk_gecis_suresi: float = 12.0
@@ -55,11 +69,15 @@ const METINLER: Dictionary = {
 	"gazete_karaborsa_manset": "MÜZEDE SORUŞTURMA: BROŞ KARABORSADA",
 	"gazete_karaborsa_altyazi": "Polis, kayıp broşun yasa dışı bir alıcıya satıldığına dair iz buldu.",
 	"yeniden_basla": "Yeniden Başla",
-	"basla_butonu": "Başla",
+	"buton_hikaye": "Hikâye",
+	"buton_sonsuz": "Sonsuz Mod",
+	"ihbarname_kurum": "GAR KREDİ VE İPOTEK BANKASI",
 	"ihbarname_baslik": "BORÇ İHBARNAMESİ",
 	"ihbarname_govde": "Gar Kayıp Eşya Bürosu'nun devri nedeniyle doğan 12.000 TL borcun ödenmesi gerekmektedir. Ödeme yapılmazsa büro kapatılacaktır.",
 	"ihbarname_alt": "— Banka",
 	"ihbarname_atla": "Atla",
+	"ozet_alt_baslik": "GECE VARDİYASI HESAP PUSULASI",
+	"gazete_alt_bilgi": "SABAH BASKISI  •  TREN GARI BÖLGE HABERLERİ",
 	"nisan_telefon": "Telefon",
 	"nisan_cekmece": "Çekmece",
 	"nisan_uv_feneri": "UV Feneri Al",
@@ -95,7 +113,7 @@ var ust_not_sayaci: int = 0
 # UV isik ayarlari
 const dolgu_isik_normal: float = 1.6
 const dolgu_isik_uv_orani: float = 0.30
-const uv_mesafe_siniri: float = 0.12
+const uv_mesafe_siniri: float = 0.14
 
 # Telefon titresim ayarlari (muhur gorulunce sag-sol titresir)
 const telefon_titresim_genlik: float = 0.006
@@ -128,6 +146,7 @@ const ziyaretci_donus_suresi: float = 0.25
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
 @onready var masa_lambasi_isigi: SpotLight3D = $Lamba/MasaLambasiIsigi
+@onready var tren_vagon_isigi: SpotLight3D = $Oda/TrenVagonIsigi
 @onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
@@ -135,7 +154,7 @@ const ziyaretci_donus_suresi: float = 0.25
 @onready var radyo_nota_noktasi: Marker3D = $Dekor/Radyo/RadyoNotaNoktasi
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
-@onready var muze_muhru_yazisi: Label3D = $Bros/MuzeMuhruYazisi
+@onready var muze_muhru_quad: MeshInstance3D = $Bros/MuzeMuhruQuad
 @onready var salter_modeli: Node3D = $Salter/SalterModeli
 @onready var ziyaretci_dugumu: Node3D = $Oda/Ziyaretci
 @onready var ziyaretci_modeli: Node3D = $Oda/Ziyaretci/ZiyaretciModeli
@@ -157,6 +176,8 @@ var telefon_zil_sesi: AudioStreamPlayer
 var telefon_caliyor: bool = false
 var tren_sesi: AudioStreamPlayer
 var tren_ses_tween: Tween = null
+var yagmur_fade_tween: Tween = null
+var muze_muhru_malzeme: StandardMaterial3D = null
 var masa_lambasi_normal_enerji: float = 7.5
 var tren_sayaci: float = tren_ilk_gecis_suresi
 var tren_geciyor: bool = false
@@ -177,13 +198,23 @@ var telefon_buton_kutusu: HBoxContainer
 var telefon_sonuc_yazisi: Label
 var karartma_perdesi: ColorRect
 var vardiya_ozeti_paneli: PanelContainer
-var ozet_metni: Label
+var ozet_satir_kutusu: VBoxContainer
 var gazete_paneli: PanelContainer
 var gazete_manset: Label
 var gazete_altyazi: Label
+var gazete_tween: Tween = null
 var ana_ekran: ColorRect
+var ana_ekran_gecis_suruyor: bool = false
 var acilis_arka_plan: ColorRect
 var ihbarname_paneli: PanelContainer
+
+# Yuklenen font ve tema kaynaklari
+var font_baslik: Font = null
+var font_alt_baslik: Font = null
+var font_metin: Font = null
+var font_metin_kalin: Font = null
+var font_damga: Font = null
+var oyun_temasi: Theme = null
 
 
 func _ready() -> void:
@@ -246,11 +277,22 @@ func sahne_nesnelerini_hazirla() -> void:
 	bros_dugumu.visible = false
 	bros_carpismasi.disabled = true
 
-	# Muze muhru metnini METINLER sozlugunden al ve basta gizli tut
-	muze_muhru_yazisi.text = METINLER["muze_muhru"]
-	muze_muhru_yazisi.visible = false
-	muze_muhru_yazisi.modulate.a = 0.0
-	muze_muhru_yazisi.outline_modulate.a = 0.0
+	# Muze muhru gorselinin saydam malzemesini kopyala ve basta gizli tut
+	if muze_muhru_quad != null:
+		var mevcut_muhur_mat: Material = muze_muhru_quad.get_active_material(0)
+		if mevcut_muhur_mat is BaseMaterial3D:
+			var kopya_muhur: StandardMaterial3D = (mevcut_muhur_mat as BaseMaterial3D).duplicate() as StandardMaterial3D
+			if kopya_muhur != null:
+				kopya_muhur.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				kopya_muhur.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				kopya_muhur.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+				muze_muhru_quad.material_override = kopya_muhur
+				muze_muhru_malzeme = kopya_muhur
+		muze_muhru_quad.visible = false
+
+	# Tren vagon isigi baslangicta sonuk olsun
+	if tren_vagon_isigi != null:
+		tren_vagon_isigi.light_energy = 0.0
 
 	# UV feneri cekmece kapaliyken tiklanamaz olsun
 	uv_feneri_carpismasi.disabled = true
@@ -385,6 +427,9 @@ func treni_sifirla() -> void:
 	if tren_sesi != null:
 		tren_sesi.stop()
 		tren_sesi.volume_db = tren_ses_db
+	if tren_vagon_isigi != null:
+		tren_vagon_isigi.light_energy = 0.0
+		tren_vagon_isigi.position.x = -3.2
 	if kamera_dugumu != null:
 		kamera_dugumu.h_offset = 0.0
 		kamera_dugumu.v_offset = 0.0
@@ -405,23 +450,31 @@ func treni_guncelle(delta: float) -> void:
 			tren_gecisini_baslat()
 		return
 
-	# Gecis suresince (4.6s) hafif kamera h_offset/v_offset ve masa lambasi titresimi
+	# Gecis suresince (4.6s) cok hafif kamera, lamba ve vagon cami isik titresimi
 	tren_gecis_zamani += delta
 	var oran: float = clampf(tren_gecis_zamani / tren_gecis_suresi, 0.0, 1.0)
 	var siddet: float = sin(oran * PI)
 	if kamera_dugumu != null:
-		var titreme_x: float = sin(tren_gecis_zamani * 52.0) * tren_titresim_siddeti * siddet
-		var titreme_y: float = cos(tren_gecis_zamani * 67.0) * tren_titresim_siddeti * siddet * 0.75
+		var titreme_x: float = sin(tren_gecis_zamani * 48.0) * tren_titresim_siddeti * siddet
+		var titreme_y: float = cos(tren_gecis_zamani * 61.0) * tren_titresim_siddeti * siddet * 0.7
 		kamera_dugumu.h_offset = titreme_x
 		kamera_dugumu.v_offset = titreme_y
 	if masa_lambasi_isigi != null:
-		var dalga: float = sin(tren_gecis_zamani * 37.0) * 0.35 * siddet
+		var dalga: float = sin(tren_gecis_zamani * 33.0) * tren_lamba_dalga_siddeti * siddet
 		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji + dalga
+	if tren_vagon_isigi != null:
+		# Vagon camlari gibi pencereden soldan saga 4 kesik parilti ile kay
+		tren_vagon_isigi.position.x = lerpf(-3.2, 3.2, oran)
+		var pencere_darbe: float = pow(maxf(0.0, sin(oran * PI * 4.0)), 1.6)
+		tren_vagon_isigi.light_energy = tren_vagon_isik_enerji * pencere_darbe * siddet
 
 	# Gecis bitince sifirla, tren sesini yumusakca kisip durdur ve yeni rastgele aralik sec
 	if tren_gecis_zamani >= tren_gecis_suresi:
 		tren_geciyor = false
 		tren_gecis_zamani = 0.0
+		if tren_vagon_isigi != null:
+			tren_vagon_isigi.light_energy = 0.0
+			tren_vagon_isigi.position.x = -3.2
 		if kamera_dugumu != null:
 			kamera_dugumu.h_offset = 0.0
 			kamera_dugumu.v_offset = 0.0
@@ -629,38 +682,74 @@ func radyo_notalarini_guncelle(delta: float) -> void:
 		indeks -= 1
 
 
+func yagmur_oynaticisini_bul() -> AudioStreamPlayer:
+	# Kalici SesYoneticisi icindeki YagmurOynatici dugumunu dondur
+	var dugum: Node = get_tree().root.get_node_or_null("SesYoneticisi/YagmurOynatici")
+	if dugum is AudioStreamPlayer:
+		return dugum as AudioStreamPlayer
+	return null
+
+
+func ortam_seslerini_ac() -> void:
+	# Ihbarname bittikten sonra yagmur ve radyoyu 2.5 saniyede yumusakca ac
+	var yagmur_oynatici: AudioStreamPlayer = yagmur_oynaticisini_bul()
+	if yagmur_oynatici != null:
+		if yagmur_fade_tween != null and yagmur_fade_tween.is_valid():
+			yagmur_fade_tween.kill()
+		if not yagmur_oynatici.playing:
+			yagmur_oynatici.play()
+		yagmur_fade_tween = create_tween()
+		yagmur_fade_tween.set_trans(Tween.TRANS_SINE)
+		yagmur_fade_tween.set_ease(Tween.EASE_IN_OUT)
+		yagmur_fade_tween.tween_property(yagmur_oynatici, "volume_db", yagmur_ses, ortam_fade_in_suresi)
+
+	var muzik_oynatici: AudioStreamPlayer = muzik_oynaticisini_bul()
+	if muzik_oynatici != null:
+		if radyo_tween != null and radyo_tween.is_valid():
+			radyo_tween.kill()
+		if not muzik_oynatici.playing:
+			muzik_oynatici.play()
+		radyo_tween = create_tween()
+		radyo_tween.set_trans(Tween.TRANS_SINE)
+		radyo_tween.set_ease(Tween.EASE_IN_OUT)
+		radyo_tween.tween_property(muzik_oynatici, "volume_db", muzik_ses, ortam_fade_in_suresi)
+
+
 func sesleri_kur() -> void:
 	# Yeniden baslatmada seslerin ust uste binmemesi icin kokte tek bir SesYoneticisi tut
 	var mevcut_ses: Node = get_tree().root.get_node_or_null("SesYoneticisi")
 	if mevcut_ses != null:
-		# Yeniden baslatildiginda radyo muzigini normal seviyesine geri ac
+		# Yeniden baslatmada sesleri sessiz baslatma; oyunu_baslat icinde fade-in ile acilir
+		var mevcut_yagmur: AudioStreamPlayer = yagmur_oynaticisini_bul()
+		if mevcut_yagmur != null:
+			mevcut_yagmur.volume_db = radyo_kapali_ses
 		var mevcut_muzik: AudioStreamPlayer = muzik_oynaticisini_bul()
 		if mevcut_muzik != null:
-			mevcut_muzik.volume_db = muzik_ses
+			mevcut_muzik.volume_db = radyo_kapali_ses
 		return
 
-	# Kalici ses kapsayicisi olustur
-	var ses_yoneticisi := Node.new()
+	# Kalici ses kapsayicisi olustur (ana menu ve ihbarname boyunca sessiz baslar)
+	var ses_yoneticisi: Node = Node.new()
 	ses_yoneticisi.name = "SesYoneticisi"
 
-	# Yagmur sesi oynaticisi (orta seviye, finished sinyali ile surekli dongu)
-	var yagmur_oynatici := AudioStreamPlayer.new()
+	# Yagmur sesi oynaticisi (finished sinyali ile surekli dongu, ilk basta sessiz)
+	var yagmur_oynatici: AudioStreamPlayer = AudioStreamPlayer.new()
 	yagmur_oynatici.name = "YagmurOynatici"
-	var yagmur_akisi: AudioStream = load("res://sesler/yagmur.wav")
+	var yagmur_akisi: AudioStream = load("res://sesler/yagmur.wav") as AudioStream
 	if yagmur_akisi != null:
 		yagmur_oynatici.stream = yagmur_akisi
-		yagmur_oynatici.volume_db = yagmur_ses
+		yagmur_oynatici.volume_db = radyo_kapali_ses
 		yagmur_oynatici.autoplay = true
 		yagmur_oynatici.finished.connect(yagmur_oynatici.play)
 	ses_yoneticisi.add_child(yagmur_oynatici)
 
-	# Muzik oynaticisi (yagmurdan belirgin sekilde kisik, finished sinyali ile surekli dongu)
-	var muzik_oynatici := AudioStreamPlayer.new()
+	# Muzik oynaticisi (finished sinyali ile surekli dongu, ilk basta sessiz)
+	var muzik_oynatici: AudioStreamPlayer = AudioStreamPlayer.new()
 	muzik_oynatici.name = "MuzikOynatici"
-	var muzik_akisi: AudioStream = load("res://sesler/muzik.wav")
+	var muzik_akisi: AudioStream = load("res://sesler/muzik.wav") as AudioStream
 	if muzik_akisi != null:
 		muzik_oynatici.stream = muzik_akisi
-		muzik_oynatici.volume_db = muzik_ses
+		muzik_oynatici.volume_db = radyo_kapali_ses
 		muzik_oynatici.autoplay = true
 		muzik_oynatici.finished.connect(muzik_oynatici.play)
 	ses_yoneticisi.add_child(muzik_oynatici)
@@ -821,19 +910,81 @@ func ziyaretci_tween_durdur() -> void:
 	ziyaretci_tween = null
 
 
+func fontlari_yukle() -> void:
+	# res://fontlar/ icindeki Turkce destekli fontlari guvenli yukle (yoksa varsayilan kalir)
+	font_baslik = load("res://fontlar/Cinzel/static/Cinzel-Bold.ttf") as Font
+	font_alt_baslik = load("res://fontlar/Cinzel/static/Cinzel-SemiBold.ttf") as Font
+	font_metin = load("res://fontlar/Courier_Prime/CourierPrime-Regular.ttf") as Font
+	font_metin_kalin = load("res://fontlar/Courier_Prime/CourierPrime-Bold.ttf") as Font
+	font_damga = load("res://fontlar/Special_Elite/SpecialElite-Regular.ttf") as Font
+
+
+func oyun_temasini_olustur() -> Theme:
+	# Yeni logoya uyumlu ortak noir Theme kaynagi (koyu arduvaz + pirinc + krem)
+	var tema: Theme = Theme.new()
+	if font_metin != null:
+		tema.default_font = font_metin
+	tema.default_font_size = 16
+
+	# PanelContainer varsayilan stili
+	tema.set_stylebox("panel", "PanelContainer", panel_stili_olustur(16.0, 12.0))
+
+	# Label varsayilan rengi ve fontu
+	tema.set_color("font_color", "Label", renk_krem_yazi)
+	if font_metin != null:
+		tema.set_font("font", "Label", font_metin)
+
+	# Button varsayilan noir stilleri (2-4px kose, ince pirinc kenarlik)
+	var btn_normal: StyleBoxFlat = buton_stili_olustur(Color(0.095, 0.125, 0.17, 0.92), Color(0.83, 0.61, 0.29, 0.72), 1)
+	var btn_hover: StyleBoxFlat = buton_stili_olustur(Color(0.145, 0.185, 0.24, 0.98), renk_pirinc, 2)
+	var btn_pressed: StyleBoxFlat = buton_stili_olustur(Color(0.06, 0.08, 0.11, 0.98), renk_pirinc, 2)
+	tema.set_stylebox("normal", "Button", btn_normal)
+	tema.set_stylebox("hover", "Button", btn_hover)
+	tema.set_stylebox("pressed", "Button", btn_pressed)
+	tema.set_stylebox("focus", "Button", btn_hover)
+	tema.set_color("font_color", "Button", renk_krem_yazi)
+	tema.set_color("font_hover_color", "Button", Color(1.0, 0.96, 0.86, 1.0))
+	tema.set_color("font_pressed_color", "Button", renk_pirinc)
+	if font_alt_baslik != null:
+		tema.set_font("font", "Button", font_alt_baslik)
+	return tema
+
+
 func panel_stili_olustur(ic_bosluk_x: float, ic_bosluk_y: float) -> StyleBoxFlat:
-	# Diyalog, not ve borc panelleri icin koyu yari saydam stil olustur
-	var stil := StyleBoxFlat.new()
-	stil.bg_color = Color(0.08, 0.09, 0.12, 0.84)
-	stil.corner_radius_top_left = 8
-	stil.corner_radius_top_right = 8
-	stil.corner_radius_bottom_left = 8
-	stil.corner_radius_bottom_right = 8
+	# Noir arduvaz/lacivert zemin, ince kose ve pirinc cizgili panel stili
+	var stil: StyleBoxFlat = StyleBoxFlat.new()
+	stil.bg_color = renk_panel_arka
+	stil.corner_radius_top_left = 3
+	stil.corner_radius_top_right = 3
+	stil.corner_radius_bottom_left = 3
+	stil.corner_radius_bottom_right = 3
 	stil.border_width_left = 1
 	stil.border_width_top = 1
 	stil.border_width_right = 1
 	stil.border_width_bottom = 1
-	stil.border_color = Color(1.0, 1.0, 1.0, 0.22)
+	stil.border_color = Color(0.83, 0.61, 0.29, 0.78)
+	stil.content_margin_left = ic_bosluk_x
+	stil.content_margin_right = ic_bosluk_x
+	stil.content_margin_top = ic_bosluk_y
+	stil.content_margin_bottom = ic_bosluk_y
+	return stil
+
+
+func belge_stili_olustur(arka_renk: Color, ic_bosluk_x: float, ic_bosluk_y: float) -> StyleBoxFlat:
+	# Eskitme parsomen / fatura / gazete belgeleri icin acik kagit stili
+	var stil: StyleBoxFlat = StyleBoxFlat.new()
+	stil.bg_color = arka_renk
+	stil.corner_radius_top_left = 2
+	stil.corner_radius_top_right = 2
+	stil.corner_radius_bottom_left = 2
+	stil.corner_radius_bottom_right = 2
+	stil.border_width_left = 2
+	stil.border_width_top = 2
+	stil.border_width_right = 2
+	stil.border_width_bottom = 2
+	stil.border_color = Color(0.18, 0.16, 0.13, 0.92)
+	stil.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	stil.shadow_size = 14
 	stil.content_margin_left = ic_bosluk_x
 	stil.content_margin_right = ic_bosluk_x
 	stil.content_margin_top = ic_bosluk_y
@@ -842,65 +993,129 @@ func panel_stili_olustur(ic_bosluk_x: float, ic_bosluk_y: float) -> StyleBoxFlat
 
 
 func uv_slot_stili_olustur(secili: bool) -> StyleBoxFlat:
-	# UV slotu icin secili/secili degil yuvarlak koseli koyu yari saydam stil
-	var stil := StyleBoxFlat.new()
-	stil.bg_color = Color(0.18, 0.10, 0.28, 0.90) if secili else Color(0.10, 0.10, 0.14, 0.82)
-	stil.corner_radius_top_left = 10
-	stil.corner_radius_top_right = 10
-	stil.corner_radius_bottom_left = 10
-	stil.corner_radius_bottom_right = 10
-	var kenar_kalinligi: int = 3 if secili else 2
-	stil.border_width_left = kenar_kalinligi
-	stil.border_width_top = kenar_kalinligi
-	stil.border_width_right = kenar_kalinligi
-	stil.border_width_bottom = kenar_kalinligi
-	stil.border_color = Color(0.75, 0.32, 1.0, 1.0) if secili else Color(1.0, 1.0, 1.0, 0.28)
-	return stil
-
-
-func buton_stili_olustur(arka_renk: Color) -> StyleBoxFlat:
-	# Kapatma butonu icin koyu gri yari saydam cerceveli stil olustur
-	var stil := StyleBoxFlat.new()
-	stil.bg_color = arka_renk
-	stil.corner_radius_top_left = 6
-	stil.corner_radius_top_right = 6
-	stil.corner_radius_bottom_left = 6
-	stil.corner_radius_bottom_right = 6
-	stil.border_width_left = 1
-	stil.border_width_top = 1
-	stil.border_width_right = 1
-	stil.border_width_bottom = 1
-	stil.border_color = Color(1.0, 1.0, 1.0, 0.25)
-	return stil
-
-
-func gazete_stili_olustur() -> StyleBoxFlat:
-	# Sabah gazetesi paneli icin krem renkli kagit stili olustur
-	var stil := StyleBoxFlat.new()
-	stil.bg_color = Color(0.95, 0.91, 0.82, 1.0)
+	# UV slotu: normalde koyu arduvaz + pirinc cerceve, aktifken UV moru vurgu
+	var stil: StyleBoxFlat = StyleBoxFlat.new()
+	stil.bg_color = Color(0.16, 0.11, 0.26, 0.92) if secili else renk_panel_arka
 	stil.corner_radius_top_left = 4
 	stil.corner_radius_top_right = 4
 	stil.corner_radius_bottom_left = 4
 	stil.corner_radius_bottom_right = 4
-	stil.border_width_left = 3
-	stil.border_width_top = 3
-	stil.border_width_right = 3
-	stil.border_width_bottom = 3
-	stil.border_color = Color(0.20, 0.18, 0.15, 1.0)
-	stil.content_margin_left = 32.0
-	stil.content_margin_right = 32.0
-	stil.content_margin_top = 26.0
-	stil.content_margin_bottom = 26.0
+	var kenar_kalinligi: int = 2 if secili else 1
+	stil.border_width_left = kenar_kalinligi
+	stil.border_width_top = kenar_kalinligi
+	stil.border_width_right = kenar_kalinligi
+	stil.border_width_bottom = kenar_kalinligi
+	stil.border_color = renk_uv_mor if secili else Color(0.83, 0.61, 0.29, 0.72)
 	return stil
 
 
+func buton_stili_olustur(arka_renk: Color, kenar_renk: Color = Color(0.83, 0.61, 0.29, 0.78), kenar_kalinlik: int = 1) -> StyleBoxFlat:
+	# Noir tema buton stili (2-4px ince kose, pirinc kenarlik)
+	var stil: StyleBoxFlat = StyleBoxFlat.new()
+	stil.bg_color = arka_renk
+	stil.corner_radius_top_left = 3
+	stil.corner_radius_top_right = 3
+	stil.corner_radius_bottom_left = 3
+	stil.corner_radius_bottom_right = 3
+	stil.border_width_left = kenar_kalinlik
+	stil.border_width_top = kenar_kalinlik
+	stil.border_width_right = kenar_kalinlik
+	stil.border_width_bottom = kenar_kalinlik
+	stil.border_color = kenar_renk
+	return stil
+
+
+func butonu_noir_yap(buton: Button, font_boyut: int = 15) -> void:
+	# Verilen butona ortak noir pirinc/arduvaz gorunumunu uygula
+	buton.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.095, 0.125, 0.17, 0.92), Color(0.83, 0.61, 0.29, 0.72), 1))
+	buton.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.15, 0.19, 0.25, 0.98), renk_pirinc, 2))
+	buton.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.06, 0.08, 0.11, 0.98), renk_pirinc, 2))
+	buton.add_theme_color_override("font_color", renk_krem_yazi)
+	buton.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.86, 1.0))
+	buton.add_theme_color_override("font_pressed_color", renk_pirinc)
+	buton.add_theme_font_size_override("font_size", font_boyut)
+	if font_alt_baslik != null:
+		buton.add_theme_font_override("font", font_alt_baslik)
+
+
+func ana_menu_blur_materyali_olustur() -> ShaderMaterial:
+	# Canli 3D sahneyi hafif bulandiran ve koyu vinyet veren screen-reading shader
+	var blur_shader: Shader = Shader.new()
+	blur_shader.code = """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float blur_gucu = 2.6;
+uniform vec4 vinyet_rengi : source_color = vec4(0.03, 0.05, 0.08, 0.52);
+void fragment() {
+	vec4 sahne = textureLod(screen_tex, SCREEN_UV, blur_gucu);
+	float uzaklik = distance(UV, vec2(0.5, 0.5)) * 1.45;
+	float vinyet = clamp(uzaklik * uzaklik, 0.0, 1.0);
+	vec3 renk = mix(sahne.rgb * 0.74, vinyet_rengi.rgb, clamp(vinyet_rengi.a + vinyet * 0.34, 0.0, 0.92));
+	COLOR = vec4(renk, 1.0);
+}
+"""
+	var malzeme: ShaderMaterial = ShaderMaterial.new()
+	malzeme.shader = blur_shader
+	return malzeme
+
+
+func logo_dokusu_yukle() -> Texture2D:
+	# Yeni logoyu gercek dosya adiyla yukle (yedek yollarla guvenli)
+	var adaylar: Array = [
+		"res://gorseller/logo.png.png",
+		"res://gorseller/logo.png",
+		"res://ui/logo.png",
+	]
+	for yol in adaylar:
+		var doku: Texture2D = load(str(yol)) as Texture2D
+		if doku != null:
+			return doku
+	return null
+
+
+func fatura_satiri_ekle(kutu: VBoxContainer, sol_metin: String, sag_metin: String, renk: Color, kalin: bool = false, boyut: int = 16) -> void:
+	# Fatura icinde sol etiket - sag hizali tutar satiri olustur
+	var satir: HBoxContainer = HBoxContainer.new()
+	satir.add_theme_constant_override("separation", 12)
+	var sol: Label = Label.new()
+	sol.text = sol_metin
+	sol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sol.add_theme_color_override("font_color", renk)
+	sol.add_theme_font_size_override("font_size", boyut)
+	var secilen_font: Font = font_metin_kalin if (kalin and font_metin_kalin != null) else font_metin
+	if secilen_font != null:
+		sol.add_theme_font_override("font", secilen_font)
+	satir.add_child(sol)
+
+	var sag: Label = Label.new()
+	sag.text = sag_metin
+	sag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sag.add_theme_color_override("font_color", renk)
+	sag.add_theme_font_size_override("font_size", boyut)
+	if secilen_font != null:
+		sag.add_theme_font_override("font", secilen_font)
+	satir.add_child(sag)
+	kutu.add_child(satir)
+
+
 func arayuz_kur() -> Dictionary:
-	# Ekranin ortasindaki crosshair ve inceleme arayuzu icin CanvasLayer olustur
-	var katman := CanvasLayer.new()
+	# Ortak fontlari ve noir temasini hazirla
+	fontlari_yukle()
+	oyun_temasi = oyun_temasini_olustur()
+
+	# Ekranin ortasindaki crosshair ve tum arayuz icin CanvasLayer + ortak Theme koku olustur
+	var katman: CanvasLayer = CanvasLayer.new()
 	katman.name = "ArayuzKatmani"
 	add_child(katman)
 
-	# Yuvarlak _draw() crosshair (ekran merkezine sabit, nesneye gore ikon degistirir)
+	var kok: Control = Control.new()
+	kok.name = "ArayuzKoku"
+	kok.set_anchors_preset(Control.PRESET_FULL_RECT)
+	kok.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kok.theme = oyun_temasi
+	katman.add_child(kok)
+
+	# Yuvarlak _draw() crosshair (ekran merkezine sabit, nesneye gore etiket gosterir)
 	var nisan: Control = NisanGosterge.new()
 	nisan.name = "Crosshair"
 	nisan.anchor_left = 0.5
@@ -912,18 +1127,18 @@ func arayuz_kur() -> Dictionary:
 	nisan.offset_right = 32.0
 	nisan.offset_bottom = 32.0
 	nisan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	katman.add_child(nisan)
+	kok.add_child(nisan)
 
 	# Sadece inceleme modunda gorunecek tam ekran arayuz kapsayicisi
-	var inceleme_paneli := Control.new()
+	var inceleme_paneli: Control = Control.new()
 	inceleme_paneli.name = "IncelemeArayuzu"
 	inceleme_paneli.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inceleme_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inceleme_paneli.visible = false
-	katman.add_child(inceleme_paneli)
+	kok.add_child(inceleme_paneli)
 
-	# Sag ust kosedeki "X" kapatma butonu
-	var kapat_butonu := Button.new()
+	# Sag ust kosedeki "X" kapatma butonu (noir pirinc kenarlikli)
+	var kapat_butonu: Button = Button.new()
 	kapat_butonu.name = "KapatButonu"
 	kapat_butonu.text = "X"
 	kapat_butonu.focus_mode = Control.FOCUS_NONE
@@ -935,15 +1150,7 @@ func arayuz_kur() -> Dictionary:
 	kapat_butonu.offset_top = 20.0
 	kapat_butonu.offset_right = -20.0
 	kapat_butonu.offset_bottom = 64.0
-	# Butonun yari saydam koyu gri arka plan stilleri
-	kapat_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.18, 0.18, 0.20, 0.78)))
-	kapat_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.30, 0.30, 0.34, 0.90)))
-	kapat_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.12, 0.12, 0.14, 0.95)))
-	# Beyaz yazi ve boyut ayarlari
-	kapat_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	kapat_butonu.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
-	kapat_butonu.add_theme_color_override("font_pressed_color", Color(0.9, 0.9, 0.9, 1.0))
-	kapat_butonu.add_theme_font_size_override("font_size", 22)
+	butonu_noir_yap(kapat_butonu, 20)
 	inceleme_paneli.add_child(kapat_butonu)
 
 	# Inceleme modunda alt ortada 64x64 UV slotu (fener alininca gorunur)
@@ -960,7 +1167,7 @@ func arayuz_kur() -> Dictionary:
 	uv_slotu.offset_right = 32.0
 	uv_slotu.offset_bottom = -20.0
 	uv_slotu.visible = false
-	var bos_stil := uv_slot_stili_olustur(false)
+	var bos_stil: StyleBoxFlat = uv_slot_stili_olustur(false)
 	uv_slotu.add_theme_stylebox_override("normal", bos_stil)
 	uv_slotu.add_theme_stylebox_override("hover", bos_stil)
 	uv_slotu.add_theme_stylebox_override("pressed", bos_stil)
@@ -968,7 +1175,7 @@ func arayuz_kur() -> Dictionary:
 	inceleme_paneli.add_child(uv_slotu)
 
 	# UV slotunun icinde mor fener simgesi ve "UV" yazisi
-	var slot_icerik := VBoxContainer.new()
+	var slot_icerik: VBoxContainer = VBoxContainer.new()
 	slot_icerik.name = "UvSlotIcerik"
 	slot_icerik.set_anchors_preset(Control.PRESET_FULL_RECT)
 	slot_icerik.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -976,34 +1183,34 @@ func arayuz_kur() -> Dictionary:
 	slot_icerik.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	uv_slotu.add_child(slot_icerik)
 
-	# Kucuk mor fener simgesi (govde + parlak uc)
-	var simge_kutu := HBoxContainer.new()
+	var simge_kutu: HBoxContainer = HBoxContainer.new()
 	simge_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
 	simge_kutu.add_theme_constant_override("separation", 2)
 	simge_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot_icerik.add_child(simge_kutu)
 
-	var simge_govde := ColorRect.new()
+	var simge_govde: ColorRect = ColorRect.new()
 	simge_govde.custom_minimum_size = Vector2(18.0, 8.0)
 	simge_govde.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	simge_govde.color = Color(0.55, 0.25, 0.85, 1.0)
+	simge_govde.color = renk_uv_mor
 	simge_govde.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	simge_kutu.add_child(simge_govde)
 
-	var simge_uc := ColorRect.new()
+	var simge_uc: ColorRect = ColorRect.new()
 	simge_uc.custom_minimum_size = Vector2(5.0, 10.0)
 	simge_uc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	simge_uc.color = Color(0.85, 0.55, 1.0, 1.0)
+	simge_uc.color = Color(0.78, 0.62, 1.0, 1.0)
 	simge_uc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	simge_kutu.add_child(simge_uc)
 
-	# Slot altindaki "UV" yazisi
-	var slot_etiket := Label.new()
+	var slot_etiket: Label = Label.new()
 	slot_etiket.name = "UvSlotEtiket"
 	slot_etiket.text = METINLER["uv_slot_etiket"]
 	slot_etiket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot_etiket.add_theme_color_override("font_color", Color(0.95, 0.90, 1.0, 1.0))
-	slot_etiket.add_theme_font_size_override("font_size", 14)
+	slot_etiket.add_theme_color_override("font_color", renk_krem_yazi)
+	slot_etiket.add_theme_font_size_override("font_size", 13)
+	if font_alt_baslik != null:
+		slot_etiket.add_theme_font_override("font", font_alt_baslik)
 	slot_etiket.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot_icerik.add_child(slot_etiket)
 
@@ -1014,13 +1221,13 @@ func arayuz_kur() -> Dictionary:
 	uv_halkasi.size = Vector2(44.0, 44.0)
 	uv_halkasi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	uv_halkasi.visible = false
-	var halka_stili := StyleBoxFlat.new()
-	halka_stili.bg_color = Color(0.65, 0.25, 1.0, 0.08)
+	var halka_stili: StyleBoxFlat = StyleBoxFlat.new()
+	halka_stili.bg_color = Color(0.55, 0.36, 0.96, 0.08)
 	halka_stili.border_width_left = 2
 	halka_stili.border_width_top = 2
 	halka_stili.border_width_right = 2
 	halka_stili.border_width_bottom = 2
-	halka_stili.border_color = Color(0.78, 0.38, 1.0, 0.90)
+	halka_stili.border_color = renk_uv_mor
 	halka_stili.corner_radius_top_left = 22
 	halka_stili.corner_radius_top_right = 22
 	halka_stili.corner_radius_bottom_left = 22
@@ -1028,7 +1235,7 @@ func arayuz_kur() -> Dictionary:
 	uv_halkasi.add_theme_stylebox_override("panel", halka_stili)
 	inceleme_paneli.add_child(uv_halkasi)
 
-	# Sol ust kosedeki borc sayaci paneli (oyun baslayinca gorunur)
+	# Sol ust kosedeki bakiye sayaci paneli
 	borc_paneli = PanelContainer.new()
 	borc_paneli.name = "BorcPaneli"
 	borc_paneli.anchor_left = 0.0
@@ -1039,16 +1246,17 @@ func arayuz_kur() -> Dictionary:
 	borc_paneli.offset_top = 20.0
 	borc_paneli.visible = false
 	borc_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	borc_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(14.0, 8.0))
-	katman.add_child(borc_paneli)
+	borc_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(16.0, 9.0))
+	kok.add_child(borc_paneli)
 
-	# Bakiye miktari yazisi
 	borc_yazisi = Label.new()
 	borc_yazisi.name = "BorcYazisi"
 	borc_yazisi.text = METINLER["bakiye_etiket"] + borc_bicimlendir(bakiye)
 	borc_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	borc_yazisi.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88, 1.0))
+	borc_yazisi.add_theme_color_override("font_color", renk_krem_yazi)
 	borc_yazisi.add_theme_font_size_override("font_size", 18)
+	if font_metin_kalin != null:
+		borc_yazisi.add_theme_font_override("font", font_metin_kalin)
 	borc_paneli.add_child(borc_yazisi)
 
 	# Ust ortada kisa sureli bilgi notu paneli
@@ -1058,114 +1266,96 @@ func arayuz_kur() -> Dictionary:
 	gorevli_notu_paneli.anchor_top = 0.0
 	gorevli_notu_paneli.anchor_right = 0.5
 	gorevli_notu_paneli.anchor_bottom = 0.0
-	gorevli_notu_paneli.offset_left = -250.0
+	gorevli_notu_paneli.offset_left = -290.0
 	gorevli_notu_paneli.offset_top = 20.0
-	gorevli_notu_paneli.offset_right = 250.0
-	gorevli_notu_paneli.offset_bottom = 62.0
+	gorevli_notu_paneli.offset_right = 290.0
+	gorevli_notu_paneli.offset_bottom = 64.0
 	gorevli_notu_paneli.visible = false
 	gorevli_notu_paneli.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gorevli_notu_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(16.0, 8.0))
-	katman.add_child(gorevli_notu_paneli)
+	gorevli_notu_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(18.0, 8.0))
+	kok.add_child(gorevli_notu_paneli)
 
-	# Ust bilgi notu metni
 	ust_not_yazisi = Label.new()
 	ust_not_yazisi.name = "GorevliNotu"
 	ust_not_yazisi.text = METINLER["gorevli_notu"]
 	ust_not_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ust_not_yazisi.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ust_not_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ust_not_yazisi.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
-	ust_not_yazisi.add_theme_font_size_override("font_size", 16)
+	ust_not_yazisi.add_theme_color_override("font_color", renk_krem_yazi)
+	ust_not_yazisi.add_theme_font_size_override("font_size", 15)
 	gorevli_notu_paneli.add_child(ust_not_yazisi)
 
-	# Ekranin alt ortasindaki koyu yari saydam diyalog paneli
+	# Ekranin alt ortasindaki noir diyalog paneli
 	diyalog_paneli = PanelContainer.new()
 	diyalog_paneli.name = "DiyalogPaneli"
 	diyalog_paneli.anchor_left = 0.5
 	diyalog_paneli.anchor_top = 1.0
 	diyalog_paneli.anchor_right = 0.5
 	diyalog_paneli.anchor_bottom = 1.0
-	diyalog_paneli.offset_left = -360.0
-	diyalog_paneli.offset_top = -170.0
-	diyalog_paneli.offset_right = 360.0
+	diyalog_paneli.offset_left = -370.0
+	diyalog_paneli.offset_top = -176.0
+	diyalog_paneli.offset_right = 370.0
 	diyalog_paneli.offset_bottom = -18.0
 	diyalog_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
 	diyalog_paneli.visible = false
-	diyalog_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(20.0, 14.0))
-	katman.add_child(diyalog_paneli)
+	diyalog_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(22.0, 14.0))
+	kok.add_child(diyalog_paneli)
 
-	# Diyalog icerigini dikey olarak dizen kapsayici
-	var diyalog_kutu := VBoxContainer.new()
+	var diyalog_kutu: VBoxContainer = VBoxContainer.new()
 	diyalog_kutu.name = "DiyalogKutu"
 	diyalog_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	diyalog_kutu.add_theme_constant_override("separation", 10)
 	diyalog_paneli.add_child(diyalog_kutu)
 
-	# Konusan kisi adi
 	konusan_adi = Label.new()
 	konusan_adi.name = "KonusanAdi"
 	konusan_adi.text = METINLER["ziyaretci_adi"]
 	konusan_adi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	konusan_adi.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
+	konusan_adi.add_theme_color_override("font_color", renk_pirinc)
 	konusan_adi.add_theme_font_size_override("font_size", 18)
+	if font_baslik != null:
+		konusan_adi.add_theme_font_override("font", font_baslik)
 	diyalog_kutu.add_child(konusan_adi)
 
-	# Ziyaretcinin soyledigi metin
 	diyalog_metni = Label.new()
 	diyalog_metni.name = "DiyalogMetni"
 	diyalog_metni.text = ""
 	diyalog_metni.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	diyalog_metni.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	diyalog_metni.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
-	diyalog_metni.add_theme_font_size_override("font_size", 17)
+	diyalog_metni.add_theme_color_override("font_color", renk_krem_yazi)
+	diyalog_metni.add_theme_font_size_override("font_size", 16)
 	diyalog_kutu.add_child(diyalog_metni)
 
-	# Uc tiklanabilir karar butonunu yan yana dizen kapsayici
 	diyalog_buton_kutusu = HBoxContainer.new()
 	diyalog_buton_kutusu.name = "DiyalogButonKutusu"
 	diyalog_buton_kutusu.alignment = BoxContainer.ALIGNMENT_CENTER
-	diyalog_buton_kutusu.add_theme_constant_override("separation", 12)
+	diyalog_buton_kutusu.add_theme_constant_override("separation", 14)
 	diyalog_kutu.add_child(diyalog_buton_kutusu)
 
-	# "Sorgula" butonu
-	var sorgula_butonu := Button.new()
+	var sorgula_butonu: Button = Button.new()
 	sorgula_butonu.name = "SorgulaButonu"
 	sorgula_butonu.text = METINLER["buton_sorgula"]
-	sorgula_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	sorgula_butonu.custom_minimum_size = Vector2(156.0, 40.0)
 	sorgula_butonu.focus_mode = Control.FOCUS_NONE
-	sorgula_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.20, 0.22, 0.28, 0.92)))
-	sorgula_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.30, 0.34, 0.42, 0.98)))
-	sorgula_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.14, 0.16, 0.20, 1.0)))
-	sorgula_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	sorgula_butonu.add_theme_font_size_override("font_size", 15)
+	butonu_noir_yap(sorgula_butonu, 15)
 	sorgula_butonu.pressed.connect(ziyaretciyi_sorgula)
 	diyalog_buton_kutusu.add_child(sorgula_butonu)
 
-	# "Esyayi Ver" butonu
-	var ver_butonu := Button.new()
+	var ver_butonu: Button = Button.new()
 	ver_butonu.name = "VerButonu"
 	ver_butonu.text = METINLER["buton_esyayi_ver"]
-	ver_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	ver_butonu.custom_minimum_size = Vector2(156.0, 40.0)
 	ver_butonu.focus_mode = Control.FOCUS_NONE
-	ver_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.26, 0.20, 0.16, 0.92)))
-	ver_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.38, 0.28, 0.22, 0.98)))
-	ver_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.18, 0.14, 0.11, 1.0)))
-	ver_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	ver_butonu.add_theme_font_size_override("font_size", 15)
+	butonu_noir_yap(ver_butonu, 15)
 	ver_butonu.pressed.connect(esyayi_ver)
 	diyalog_buton_kutusu.add_child(ver_butonu)
 
-	# "Reddet" butonu
-	var reddet_butonu := Button.new()
+	var reddet_butonu: Button = Button.new()
 	reddet_butonu.name = "ReddetButonu"
 	reddet_butonu.text = METINLER["buton_reddet"]
-	reddet_butonu.custom_minimum_size = Vector2(150.0, 38.0)
+	reddet_butonu.custom_minimum_size = Vector2(156.0, 40.0)
 	reddet_butonu.focus_mode = Control.FOCUS_NONE
-	reddet_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.28, 0.16, 0.18, 0.92)))
-	reddet_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.40, 0.22, 0.25, 0.98)))
-	reddet_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.18, 0.10, 0.12, 1.0)))
-	reddet_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	reddet_butonu.add_theme_font_size_override("font_size", 15)
+	butonu_noir_yap(reddet_butonu, 15)
 	reddet_butonu.pressed.connect(ziyaretciyi_reddet)
 	diyalog_buton_kutusu.add_child(reddet_butonu)
 
@@ -1176,73 +1366,61 @@ func arayuz_kur() -> Dictionary:
 	telefon_karar_paneli.anchor_top = 0.5
 	telefon_karar_paneli.anchor_right = 0.5
 	telefon_karar_paneli.anchor_bottom = 0.5
-	telefon_karar_paneli.offset_left = -240.0
-	telefon_karar_paneli.offset_top = -95.0
-	telefon_karar_paneli.offset_right = 240.0
-	telefon_karar_paneli.offset_bottom = 95.0
+	telefon_karar_paneli.offset_left = -250.0
+	telefon_karar_paneli.offset_top = -100.0
+	telefon_karar_paneli.offset_right = 250.0
+	telefon_karar_paneli.offset_bottom = 100.0
 	telefon_karar_paneli.visible = false
 	telefon_karar_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
-	telefon_karar_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(24.0, 20.0))
-	katman.add_child(telefon_karar_paneli)
+	telefon_karar_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(26.0, 20.0))
+	kok.add_child(telefon_karar_paneli)
 
-	# Telefon panel icerigini dikey dizen kapsayici
-	var telefon_kutu := VBoxContainer.new()
+	var telefon_kutu: VBoxContainer = VBoxContainer.new()
 	telefon_kutu.name = "TelefonKutu"
 	telefon_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
 	telefon_kutu.add_theme_constant_override("separation", 16)
 	telefon_karar_paneli.add_child(telefon_kutu)
 
-	# Telefon panel basligi
-	var telefon_baslik := Label.new()
+	var telefon_baslik: Label = Label.new()
 	telefon_baslik.name = "TelefonBaslik"
 	telefon_baslik.text = METINLER["telefon_baslik"]
 	telefon_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	telefon_baslik.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
-	telefon_baslik.add_theme_font_size_override("font_size", 20)
+	telefon_baslik.add_theme_color_override("font_color", renk_pirinc)
+	telefon_baslik.add_theme_font_size_override("font_size", 22)
+	if font_baslik != null:
+		telefon_baslik.add_theme_font_override("font", font_baslik)
 	telefon_kutu.add_child(telefon_baslik)
 
-	# Iki karar butonunu yan yana dizen kapsayici
 	telefon_buton_kutusu = HBoxContainer.new()
 	telefon_buton_kutusu.name = "TelefonButonKutusu"
 	telefon_buton_kutusu.alignment = BoxContainer.ALIGNMENT_CENTER
 	telefon_buton_kutusu.add_theme_constant_override("separation", 16)
 	telefon_kutu.add_child(telefon_buton_kutusu)
 
-	# "Polisi Ara" butonu
-	var polis_butonu := Button.new()
+	var polis_butonu: Button = Button.new()
 	polis_butonu.name = "PolisButonu"
 	polis_butonu.text = METINLER["polisi_ara"]
-	polis_butonu.custom_minimum_size = Vector2(180.0, 46.0)
+	polis_butonu.custom_minimum_size = Vector2(188.0, 46.0)
 	polis_butonu.focus_mode = Control.FOCUS_NONE
-	polis_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.16, 0.22, 0.30, 0.90)))
-	polis_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.33, 0.44, 0.95)))
-	polis_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.12, 0.16, 0.22, 1.0)))
-	polis_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	polis_butonu.add_theme_font_size_override("font_size", 16)
+	butonu_noir_yap(polis_butonu, 15)
 	polis_butonu.pressed.connect(telefon_karari_ver.bind("polis"))
 	telefon_buton_kutusu.add_child(polis_butonu)
 
-	# "Karaborsaya Sat" butonu
-	var karaborsa_butonu := Button.new()
+	var karaborsa_butonu: Button = Button.new()
 	karaborsa_butonu.name = "KaraborsaButonu"
 	karaborsa_butonu.text = METINLER["karaborsaya_sat"]
-	karaborsa_butonu.custom_minimum_size = Vector2(180.0, 46.0)
+	karaborsa_butonu.custom_minimum_size = Vector2(188.0, 46.0)
 	karaborsa_butonu.focus_mode = Control.FOCUS_NONE
-	karaborsa_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.28, 0.16, 0.18, 0.90)))
-	karaborsa_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.38, 0.22, 0.25, 0.95)))
-	karaborsa_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.20, 0.11, 0.13, 1.0)))
-	karaborsa_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	karaborsa_butonu.add_theme_font_size_override("font_size", 16)
+	butonu_noir_yap(karaborsa_butonu, 15)
 	karaborsa_butonu.pressed.connect(telefon_karari_ver.bind("karaborsa"))
 	telefon_buton_kutusu.add_child(karaborsa_butonu)
 
-	# Telefon kararindan sonra gosterilecek sonuc yazisi
 	telefon_sonuc_yazisi = Label.new()
 	telefon_sonuc_yazisi.name = "TelefonSonucYazisi"
 	telefon_sonuc_yazisi.text = ""
 	telefon_sonuc_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	telefon_sonuc_yazisi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	telefon_sonuc_yazisi.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
+	telefon_sonuc_yazisi.add_theme_color_override("font_color", renk_krem_yazi)
 	telefon_sonuc_yazisi.add_theme_font_size_override("font_size", 16)
 	telefon_sonuc_yazisi.visible = false
 	telefon_kutu.add_child(telefon_sonuc_yazisi)
@@ -1254,163 +1432,194 @@ func arayuz_kur() -> Dictionary:
 	karartma_perdesi.color = Color(0.0, 0.0, 0.0, 0.0)
 	karartma_perdesi.visible = false
 	karartma_perdesi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	katman.add_child(karartma_perdesi)
+	kok.add_child(karartma_perdesi)
 
-	# Siyah zeminde ortalanmis vardiya ozeti paneli
+	# Eskitme fatura/hesap pusulasi tasarimli Vardiya Sonu paneli
 	vardiya_ozeti_paneli = PanelContainer.new()
 	vardiya_ozeti_paneli.name = "VardiyaOzetiPaneli"
 	vardiya_ozeti_paneli.anchor_left = 0.5
 	vardiya_ozeti_paneli.anchor_top = 0.5
 	vardiya_ozeti_paneli.anchor_right = 0.5
 	vardiya_ozeti_paneli.anchor_bottom = 0.5
-	vardiya_ozeti_paneli.offset_left = -240.0
-	vardiya_ozeti_paneli.offset_top = -170.0
-	vardiya_ozeti_paneli.offset_right = 240.0
-	vardiya_ozeti_paneli.offset_bottom = 170.0
+	vardiya_ozeti_paneli.offset_left = -255.0
+	vardiya_ozeti_paneli.offset_top = -205.0
+	vardiya_ozeti_paneli.offset_right = 255.0
+	vardiya_ozeti_paneli.offset_bottom = 205.0
 	vardiya_ozeti_paneli.visible = false
 	vardiya_ozeti_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
-	vardiya_ozeti_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(28.0, 24.0))
-	katman.add_child(vardiya_ozeti_paneli)
+	vardiya_ozeti_paneli.add_theme_stylebox_override("panel", belge_stili_olustur(renk_fatura_kagit, 30.0, 24.0))
+	kok.add_child(vardiya_ozeti_paneli)
 
-	# Ozet icerigini dikey dizen kapsayici
-	var ozet_kutu := VBoxContainer.new()
+	var ozet_kutu: VBoxContainer = VBoxContainer.new()
 	ozet_kutu.name = "OzetKutu"
 	ozet_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
-	ozet_kutu.add_theme_constant_override("separation", 16)
+	ozet_kutu.add_theme_constant_override("separation", 10)
 	vardiya_ozeti_paneli.add_child(ozet_kutu)
 
-	# "Vardiya Sonu" basligi
-	var ozet_baslik := Label.new()
+	var ozet_alt_baslik: Label = Label.new()
+	ozet_alt_baslik.text = METINLER["ozet_alt_baslik"]
+	ozet_alt_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ozet_alt_baslik.add_theme_color_override("font_color", Color(0.32, 0.28, 0.22, 1.0))
+	ozet_alt_baslik.add_theme_font_size_override("font_size", 12)
+	if font_alt_baslik != null:
+		ozet_alt_baslik.add_theme_font_override("font", font_alt_baslik)
+	ozet_kutu.add_child(ozet_alt_baslik)
+
+	var ozet_baslik: Label = Label.new()
 	ozet_baslik.name = "OzetBaslik"
 	ozet_baslik.text = METINLER["vardiya_baslik"]
 	ozet_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ozet_baslik.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
-	ozet_baslik.add_theme_font_size_override("font_size", 24)
+	ozet_baslik.add_theme_color_override("font_color", renk_murekkep)
+	ozet_baslik.add_theme_font_size_override("font_size", 26)
+	if font_damga != null:
+		ozet_baslik.add_theme_font_override("font", font_damga)
 	ozet_kutu.add_child(ozet_baslik)
 
-	# Ozet satirlari metni
-	ozet_metni = Label.new()
-	ozet_metni.name = "OzetMetni"
-	ozet_metni.text = ""
-	ozet_metni.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ozet_metni.add_theme_color_override("font_color", Color(0.95, 0.95, 0.95, 1.0))
-	ozet_metni.add_theme_font_size_override("font_size", 17)
-	ozet_metni.add_theme_constant_override("line_spacing", 8)
-	ozet_kutu.add_child(ozet_metni)
+	var ozet_ayirici: Label = Label.new()
+	ozet_ayirici.text = "----------------------------------------"
+	ozet_ayirici.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ozet_ayirici.add_theme_color_override("font_color", Color(0.28, 0.25, 0.20, 0.8))
+	ozet_ayirici.add_theme_font_size_override("font_size", 13)
+	ozet_kutu.add_child(ozet_ayirici)
 
-	# Gazeteye gecis "Devam" butonu
-	var devam_butonu := Button.new()
+	ozet_satir_kutusu = VBoxContainer.new()
+	ozet_satir_kutusu.name = "OzetSatirKutusu"
+	ozet_satir_kutusu.add_theme_constant_override("separation", 8)
+	ozet_kutu.add_child(ozet_satir_kutusu)
+
+	var devam_butonu: Button = Button.new()
 	devam_butonu.name = "DevamButonu"
 	devam_butonu.text = METINLER["devam_butonu"]
-	devam_butonu.custom_minimum_size = Vector2(180.0, 44.0)
+	devam_butonu.custom_minimum_size = Vector2(180.0, 42.0)
 	devam_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	devam_butonu.focus_mode = Control.FOCUS_NONE
-	devam_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.20, 0.22, 0.26, 0.92)))
-	devam_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.30, 0.33, 0.38, 0.98)))
-	devam_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.14, 0.16, 0.18, 1.0)))
-	devam_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	devam_butonu.add_theme_font_size_override("font_size", 16)
+	butonu_noir_yap(devam_butonu, 15)
 	devam_butonu.pressed.connect(gazeteyi_goster)
 	ozet_kutu.add_child(devam_butonu)
 
-	# Krem renkli sabah gazetesi paneli
+	# Eskitme gazete sayfasi duzeninde Sabah Gazetesi paneli
 	gazete_paneli = PanelContainer.new()
 	gazete_paneli.name = "GazetePaneli"
 	gazete_paneli.anchor_left = 0.5
 	gazete_paneli.anchor_top = 0.5
 	gazete_paneli.anchor_right = 0.5
 	gazete_paneli.anchor_bottom = 0.5
-	gazete_paneli.offset_left = -300.0
-	gazete_paneli.offset_top = -195.0
-	gazete_paneli.offset_right = 300.0
-	gazete_paneli.offset_bottom = 195.0
+	gazete_paneli.offset_left = -335.0
+	gazete_paneli.offset_top = -220.0
+	gazete_paneli.offset_right = 335.0
+	gazete_paneli.offset_bottom = 220.0
+	gazete_paneli.pivot_offset = Vector2(335.0, 220.0)
 	gazete_paneli.visible = false
 	gazete_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
-	gazete_paneli.add_theme_stylebox_override("panel", gazete_stili_olustur())
-	katman.add_child(gazete_paneli)
+	gazete_paneli.add_theme_stylebox_override("panel", belge_stili_olustur(renk_gazete_kagit, 34.0, 26.0))
+	kok.add_child(gazete_paneli)
 
-	# Gazete icerigini dikey dizen kapsayici
-	var gazete_kutu := VBoxContainer.new()
+	var gazete_kutu: VBoxContainer = VBoxContainer.new()
 	gazete_kutu.name = "GazeteKutu"
 	gazete_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
-	gazete_kutu.add_theme_constant_override("separation", 14)
+	gazete_kutu.add_theme_constant_override("separation", 10)
 	gazete_paneli.add_child(gazete_kutu)
 
-	# "SABAH GAZETESI" ust basligi
-	var gazete_baslik := Label.new()
+	var gazete_ust_cizgi: ColorRect = ColorRect.new()
+	gazete_ust_cizgi.custom_minimum_size = Vector2(0.0, 4.0)
+	gazete_ust_cizgi.color = renk_murekkep
+	gazete_kutu.add_child(gazete_ust_cizgi)
+
+	var gazete_baslik: Label = Label.new()
 	gazete_baslik.name = "GazeteBaslik"
 	gazete_baslik.text = METINLER["gazete_baslik"]
 	gazete_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	gazete_baslik.add_theme_color_override("font_color", Color(0.12, 0.10, 0.08, 1.0))
-	gazete_baslik.add_theme_font_size_override("font_size", 22)
+	gazete_baslik.add_theme_color_override("font_color", renk_murekkep)
+	gazete_baslik.add_theme_font_size_override("font_size", 32)
+	if font_damga != null:
+		gazete_baslik.add_theme_font_override("font", font_damga)
 	gazete_kutu.add_child(gazete_baslik)
 
-	# Baslik alti ince koyu cizgi
-	var cizgi := ColorRect.new()
-	cizgi.name = "GazeteCizgi"
-	cizgi.custom_minimum_size = Vector2(0.0, 2.0)
-	cizgi.color = Color(0.18, 0.15, 0.12, 0.85)
-	gazete_kutu.add_child(cizgi)
+	var gazete_alt_bilgi: Label = Label.new()
+	gazete_alt_bilgi.text = METINLER["gazete_alt_bilgi"]
+	gazete_alt_bilgi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gazete_alt_bilgi.add_theme_color_override("font_color", Color(0.28, 0.25, 0.21, 1.0))
+	gazete_alt_bilgi.add_theme_font_size_override("font_size", 11)
+	gazete_kutu.add_child(gazete_alt_bilgi)
 
-	# Buyuk gazete manseti
+	var gazete_cizgi_2: ColorRect = ColorRect.new()
+	gazete_cizgi_2.custom_minimum_size = Vector2(0.0, 2.0)
+	gazete_cizgi_2.color = renk_murekkep
+	gazete_kutu.add_child(gazete_cizgi_2)
+
 	gazete_manset = Label.new()
 	gazete_manset.name = "GazeteManset"
 	gazete_manset.text = ""
 	gazete_manset.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gazete_manset.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gazete_manset.add_theme_color_override("font_color", Color(0.08, 0.07, 0.06, 1.0))
-	gazete_manset.add_theme_font_size_override("font_size", 26)
+	gazete_manset.add_theme_color_override("font_color", renk_murekkep)
+	gazete_manset.add_theme_font_size_override("font_size", 25)
+	if font_baslik != null:
+		gazete_manset.add_theme_font_override("font", font_baslik)
 	gazete_kutu.add_child(gazete_manset)
 
-	# Kisa gazete alt yazisi
+	# Iki sutunlu gazete gorunumu
+	var sutun_kutu: HBoxContainer = HBoxContainer.new()
+	sutun_kutu.add_theme_constant_override("separation", 18)
+	gazete_kutu.add_child(sutun_kutu)
+
 	gazete_altyazi = Label.new()
 	gazete_altyazi.name = "GazeteAltyazi"
 	gazete_altyazi.text = ""
-	gazete_altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gazete_altyazi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gazete_altyazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	gazete_altyazi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	gazete_altyazi.add_theme_color_override("font_color", Color(0.22, 0.20, 0.18, 1.0))
-	gazete_altyazi.add_theme_font_size_override("font_size", 17)
-	gazete_kutu.add_child(gazete_altyazi)
+	gazete_altyazi.add_theme_color_override("font_color", Color(0.18, 0.17, 0.15, 1.0))
+	gazete_altyazi.add_theme_font_size_override("font_size", 15)
+	sutun_kutu.add_child(gazete_altyazi)
 
-	# "Yeniden Basla" butonu
-	var yeniden_butonu := Button.new()
+	var sutun_ayirici: ColorRect = ColorRect.new()
+	sutun_ayirici.custom_minimum_size = Vector2(1.0, 64.0)
+	sutun_ayirici.color = Color(0.25, 0.22, 0.18, 0.55)
+	sutun_kutu.add_child(sutun_ayirici)
+
+	var sag_sutun: Label = Label.new()
+	sag_sutun.text = "İstasyon yetkilileri olayla ilgili soruşturmanın sürdüğünü ve gece vardiyası kayıtlarının incelendiğini bildirdi."
+	sag_sutun.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sag_sutun.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	sag_sutun.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sag_sutun.add_theme_color_override("font_color", Color(0.25, 0.23, 0.20, 1.0))
+	sag_sutun.add_theme_font_size_override("font_size", 13)
+	sutun_kutu.add_child(sag_sutun)
+
+	var yeniden_butonu: Button = Button.new()
 	yeniden_butonu.name = "YenidenBaslaButonu"
 	yeniden_butonu.text = METINLER["yeniden_basla"]
-	yeniden_butonu.custom_minimum_size = Vector2(200.0, 44.0)
+	yeniden_butonu.custom_minimum_size = Vector2(204.0, 44.0)
 	yeniden_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	yeniden_butonu.focus_mode = Control.FOCUS_NONE
-	yeniden_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.18, 0.16, 0.14, 0.92)))
-	yeniden_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.28, 0.25, 0.22, 0.98)))
-	yeniden_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.12, 0.10, 0.09, 1.0)))
-	yeniden_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	yeniden_butonu.add_theme_font_size_override("font_size", 16)
+	butonu_noir_yap(yeniden_butonu, 15)
 	yeniden_butonu.pressed.connect(oyunu_yeniden_baslat)
 	gazete_kutu.add_child(yeniden_butonu)
 
-	# Ana ekran (koyu lacivert tam ekran zemin, logo ve "Basla" butonu)
+	# Blurlu canli 3D sahneli Ana Menu (logo + "Hikâye" + "Sonsuz Mod")
 	ana_ekran = ColorRect.new()
 	ana_ekran.name = "AnaEkran"
 	ana_ekran.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ana_ekran.color = Color(0.03, 0.05, 0.12, 1.0)
+	ana_ekran.color = Color(1.0, 1.0, 1.0, 1.0)
+	ana_ekran.material = ana_menu_blur_materyali_olustur()
 	ana_ekran.mouse_filter = Control.MOUSE_FILTER_STOP
 	ana_ekran.visible = false
-	katman.add_child(ana_ekran)
+	kok.add_child(ana_ekran)
 
-	# Logo ve butonu ekranin ortasinda (~%50 genislik) dikey dizen kapsayici
-	var ana_kutu := VBoxContainer.new()
+	var ana_kutu: VBoxContainer = VBoxContainer.new()
 	ana_kutu.name = "AnaEkranKutu"
-	ana_kutu.anchor_left = 0.25
+	ana_kutu.anchor_left = 0.22
 	ana_kutu.anchor_top = 0.0
-	ana_kutu.anchor_right = 0.75
+	ana_kutu.anchor_right = 0.78
 	ana_kutu.anchor_bottom = 1.0
 	ana_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
-	ana_kutu.add_theme_constant_override("separation", 28)
+	ana_kutu.add_theme_constant_override("separation", 24)
 	ana_ekran.add_child(ana_kutu)
 
-	# Oranini koruyan oyun logosu (res://ui/logo.png)
-	var logo := TextureRect.new()
+	var logo: TextureRect = TextureRect.new()
 	logo.name = "LogoResmi"
-	logo.texture = load("res://ui/logo.png")
+	logo.texture = logo_dokusu_yukle()
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1418,88 +1627,106 @@ func arayuz_kur() -> Dictionary:
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ana_kutu.add_child(logo)
 
-	# Ana ekran "Basla" butonu
-	var basla_butonu := Button.new()
-	basla_butonu.name = "BaslaButonu"
-	basla_butonu.text = METINLER["basla_butonu"]
-	basla_butonu.custom_minimum_size = Vector2(200.0, 50.0)
-	basla_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	basla_butonu.focus_mode = Control.FOCUS_NONE
-	basla_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.16, 0.19, 0.28, 0.92)))
-	basla_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.29, 0.42, 0.98)))
-	basla_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.10, 0.13, 0.20, 1.0)))
-	basla_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	basla_butonu.add_theme_font_size_override("font_size", 20)
-	basla_butonu.pressed.connect(acilis_ekranini_baslat)
-	ana_kutu.add_child(basla_butonu)
+	var menu_butonlari: VBoxContainer = VBoxContainer.new()
+	menu_butonlari.alignment = BoxContainer.ALIGNMENT_CENTER
+	menu_butonlari.add_theme_constant_override("separation", 12)
+	ana_kutu.add_child(menu_butonlari)
 
-	# Acilis ekrani siyah arka plani (borc ihbarnamesi bunun icinde gosterilir)
+	var hikaye_butonu: Button = Button.new()
+	hikaye_butonu.name = "HikayeButonu"
+	hikaye_butonu.text = METINLER["buton_hikaye"]
+	hikaye_butonu.custom_minimum_size = Vector2(230.0, 48.0)
+	hikaye_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hikaye_butonu.focus_mode = Control.FOCUS_NONE
+	butonu_noir_yap(hikaye_butonu, 19)
+	hikaye_butonu.pressed.connect(hikaye_secildi)
+	menu_butonlari.add_child(hikaye_butonu)
+
+	# Normal buton gibi gorunur ama tiklaninca hicbir sey yapmaz
+	var sonsuz_butonu: Button = Button.new()
+	sonsuz_butonu.name = "SonsuzModButonu"
+	sonsuz_butonu.text = METINLER["buton_sonsuz"]
+	sonsuz_butonu.custom_minimum_size = Vector2(230.0, 48.0)
+	sonsuz_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sonsuz_butonu.focus_mode = Control.FOCUS_NONE
+	butonu_noir_yap(sonsuz_butonu, 19)
+	menu_butonlari.add_child(sonsuz_butonu)
+
+	# Acilis ekrani siyah arka plani (Borc Ihbarnamesi bunun icinde gosterilir)
 	acilis_arka_plan = ColorRect.new()
 	acilis_arka_plan.name = "AcilisArkaPlan"
 	acilis_arka_plan.set_anchors_preset(Control.PRESET_FULL_RECT)
-	acilis_arka_plan.color = Color(0.0, 0.0, 0.0, 1.0)
+	acilis_arka_plan.color = Color(0.02, 0.025, 0.035, 1.0)
 	acilis_arka_plan.mouse_filter = Control.MOUSE_FILTER_STOP
 	acilis_arka_plan.visible = false
-	katman.add_child(acilis_arka_plan)
+	kok.add_child(acilis_arka_plan)
 
-	# Krem kagit renkli ortalanmis borc ihbarnamesi paneli
+	# Eskitme parsomen resmi banka belgesi gorunumunde Borc Ihbarnamesi
 	ihbarname_paneli = PanelContainer.new()
 	ihbarname_paneli.name = "IhbarnamePaneli"
 	ihbarname_paneli.anchor_left = 0.5
 	ihbarname_paneli.anchor_top = 0.5
 	ihbarname_paneli.anchor_right = 0.5
 	ihbarname_paneli.anchor_bottom = 0.5
-	ihbarname_paneli.offset_left = -280.0
-	ihbarname_paneli.offset_top = -150.0
-	ihbarname_paneli.offset_right = 280.0
-	ihbarname_paneli.offset_bottom = 150.0
+	ihbarname_paneli.offset_left = -305.0
+	ihbarname_paneli.offset_top = -180.0
+	ihbarname_paneli.offset_right = 305.0
+	ihbarname_paneli.offset_bottom = 180.0
 	ihbarname_paneli.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	ihbarname_paneli.add_theme_stylebox_override("panel", gazete_stili_olustur())
+	ihbarname_paneli.add_theme_stylebox_override("panel", belge_stili_olustur(renk_parsomen, 36.0, 28.0))
 	acilis_arka_plan.add_child(ihbarname_paneli)
 
-	# Ihbarname icerigini dikey dizen kapsayici
-	var ihbarname_kutu := VBoxContainer.new()
+	var ihbarname_kutu: VBoxContainer = VBoxContainer.new()
 	ihbarname_kutu.name = "IhbarnameKutu"
 	ihbarname_kutu.alignment = BoxContainer.ALIGNMENT_CENTER
-	ihbarname_kutu.add_theme_constant_override("separation", 16)
+	ihbarname_kutu.add_theme_constant_override("separation", 14)
 	ihbarname_paneli.add_child(ihbarname_kutu)
 
-	# Ihbarname basligi
-	var ihbarname_baslik := Label.new()
+	var ihbarname_kurum: Label = Label.new()
+	ihbarname_kurum.text = METINLER["ihbarname_kurum"]
+	ihbarname_kurum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ihbarname_kurum.add_theme_color_override("font_color", Color(0.32, 0.27, 0.21, 1.0))
+	ihbarname_kurum.add_theme_font_size_override("font_size", 12)
+	if font_alt_baslik != null:
+		ihbarname_kurum.add_theme_font_override("font", font_alt_baslik)
+	ihbarname_kutu.add_child(ihbarname_kurum)
+
+	var ihbarname_baslik: Label = Label.new()
 	ihbarname_baslik.name = "IhbarnameBaslik"
 	ihbarname_baslik.text = METINLER["ihbarname_baslik"]
 	ihbarname_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ihbarname_baslik.add_theme_color_override("font_color", Color(0.10, 0.08, 0.06, 1.0))
-	ihbarname_baslik.add_theme_font_size_override("font_size", 24)
+	ihbarname_baslik.add_theme_color_override("font_color", Color(0.55, 0.14, 0.12, 1.0))
+	ihbarname_baslik.add_theme_font_size_override("font_size", 27)
+	if font_damga != null:
+		ihbarname_baslik.add_theme_font_override("font", font_damga)
 	ihbarname_kutu.add_child(ihbarname_baslik)
 
-	# Baslik alti ince koyu cizgi
-	var ihbarname_cizgi := ColorRect.new()
+	var ihbarname_cizgi: ColorRect = ColorRect.new()
 	ihbarname_cizgi.name = "IhbarnameCizgi"
 	ihbarname_cizgi.custom_minimum_size = Vector2(0.0, 2.0)
-	ihbarname_cizgi.color = Color(0.18, 0.15, 0.12, 0.85)
+	ihbarname_cizgi.color = renk_murekkep
 	ihbarname_kutu.add_child(ihbarname_cizgi)
 
-	# Ihbarname govde metni
-	var ihbarname_govde := Label.new()
+	var ihbarname_govde: Label = Label.new()
 	ihbarname_govde.name = "IhbarnameGovde"
 	ihbarname_govde.text = METINLER["ihbarname_govde"]
 	ihbarname_govde.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ihbarname_govde.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ihbarname_govde.add_theme_color_override("font_color", Color(0.16, 0.14, 0.12, 1.0))
-	ihbarname_govde.add_theme_font_size_override("font_size", 17)
+	ihbarname_govde.add_theme_color_override("font_color", renk_murekkep)
+	ihbarname_govde.add_theme_font_size_override("font_size", 16)
 	ihbarname_kutu.add_child(ihbarname_govde)
 
-	# Ihbarname alt imza metni
-	var ihbarname_alt := Label.new()
+	var ihbarname_alt: Label = Label.new()
 	ihbarname_alt.name = "IhbarnameAlt"
 	ihbarname_alt.text = METINLER["ihbarname_alt"]
 	ihbarname_alt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ihbarname_alt.add_theme_color_override("font_color", Color(0.20, 0.18, 0.16, 1.0))
+	ihbarname_alt.add_theme_color_override("font_color", renk_murekkep)
 	ihbarname_alt.add_theme_font_size_override("font_size", 16)
+	if font_metin_kalin != null:
+		ihbarname_alt.add_theme_font_override("font", font_metin_kalin)
 	ihbarname_kutu.add_child(ihbarname_alt)
 
-	# Ihbarname ekraninin sag alt kosesinde "Atla" butonu (koyu yari saydam)
+	# Sag alt kosede noir temali "Atla" butonu
 	var atla_butonu: Button = Button.new()
 	atla_butonu.name = "AtlaButonu"
 	atla_butonu.text = METINLER["ihbarname_atla"]
@@ -1512,11 +1739,7 @@ func arayuz_kur() -> Dictionary:
 	atla_butonu.offset_top = -64.0
 	atla_butonu.offset_right = -24.0
 	atla_butonu.offset_bottom = -20.0
-	atla_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.14, 0.15, 0.19, 0.86)))
-	atla_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.26, 0.32, 0.95)))
-	atla_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.10, 0.11, 0.14, 0.98)))
-	atla_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-	atla_butonu.add_theme_font_size_override("font_size", 16)
+	butonu_noir_yap(atla_butonu, 15)
 	atla_butonu.pressed.connect(ihbarnameyi_atla)
 	acilis_arka_plan.add_child(atla_butonu)
 
@@ -1660,10 +1883,10 @@ func uv_ayarla(acik: bool) -> void:
 	if not acik:
 		if uv_isigi != null:
 			uv_isigi.visible = false
-		if muze_muhru_yazisi != null:
-			muze_muhru_yazisi.visible = false
-			muze_muhru_yazisi.modulate.a = 0.0
-			muze_muhru_yazisi.outline_modulate.a = 0.0
+		if muze_muhru_quad != null:
+			muze_muhru_quad.visible = false
+		if muze_muhru_malzeme != null:
+			muze_muhru_malzeme.albedo_color.a = 0.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -1692,29 +1915,27 @@ func _physics_process(_delta: float) -> void:
 		uv_isigi.global_position = carpisma_noktasi + yuzey_normali * 0.03
 		uv_isigi.visible = true
 
-		# Brosta isik muhurlu yuzdeyse mesafeye gore alfasini yumusakca ayarla
-		if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_yazisi != null:
-			var yazi_yonu: Vector3 = muze_muhru_yazisi.global_transform.basis.z.normalized()
-			if yuzey_normali.dot(yazi_yonu) > 0.5:
-				var mesafe: float = muze_muhru_yazisi.global_position.distance_to(uv_isigi.global_position)
+		# Brosta isik muhurlu arka yuzdeyse muze_muhru.png alfasini mesafeye gore artir
+		if kamera_dugumu.incelenen_nesne == bros_dugumu and muze_muhru_quad != null and muze_muhru_malzeme != null:
+			var muhur_yonu: Vector3 = muze_muhru_quad.global_transform.basis.z.normalized()
+			if yuzey_normali.dot(muhur_yonu) > 0.5:
+				var mesafe: float = muze_muhru_quad.global_position.distance_to(uv_isigi.global_position)
 				var alfa: float = clampf((uv_mesafe_siniri - mesafe) / (uv_mesafe_siniri - 0.035), 0.0, 1.0)
-				muze_muhru_yazisi.visible = alfa > 0.01
-				muze_muhru_yazisi.modulate.a = alfa
-				muze_muhru_yazisi.outline_modulate.a = alfa
-				# Alfa 0.7'yi gectiginde muhur gorulmus sayilir
+				muze_muhru_quad.visible = alfa > 0.01
+				muze_muhru_malzeme.albedo_color.a = alfa
+				# Alfa 0.7'yi gectiginde muhur kesfedilmis sayilir (telefon calmaya baslar)
 				if alfa > 0.7:
 					muhur_goruldu = true
 			else:
-				muze_muhru_yazisi.visible = false
-				muze_muhru_yazisi.modulate.a = 0.0
-				muze_muhru_yazisi.outline_modulate.a = 0.0
+				muze_muhru_quad.visible = false
+				muze_muhru_malzeme.albedo_color.a = 0.0
 	else:
 		# Fare esyanin disindaysa mor isigi ve muhru gizle
 		uv_isigi.visible = false
-		if muze_muhru_yazisi != null:
-			muze_muhru_yazisi.visible = false
-			muze_muhru_yazisi.modulate.a = 0.0
-			muze_muhru_yazisi.outline_modulate.a = 0.0
+		if muze_muhru_quad != null:
+			muze_muhru_quad.visible = false
+		if muze_muhru_malzeme != null:
+			muze_muhru_malzeme.albedo_color.a = 0.0
 
 
 func bros_gecikmeli_getir() -> void:
@@ -1856,22 +2077,31 @@ func uv_feneri_tiklaninca() -> void:
 
 
 func vardiya_ozeti_goster() -> void:
-	# Ozet satirlarini hazirla ve paneli goster (bakiye terminolojisiyle tutarli)
-	var odul: int = 1500 if karar == "polis" else 6000
-	var tazminat_metni: String = "-" + borc_bicimlendir(tazminat_toplami) if tazminat_toplami > 0 else "0"
-	var satirlar: Array[String] = [
-		METINLER["ozet_baslangic"] + borc_bicimlendir(baslangic_bakiyesi),
-		METINLER["ozet_tazminat"] + tazminat_metni,
-		METINLER["ozet_odul"] + "+" + borc_bicimlendir(odul),
-		METINLER["ozet_gider"],
-		METINLER["ozet_kalan"] + borc_bicimlendir(bakiye),
-	]
-	ozet_metni.text = "\n".join(satirlar)
+	# Fatura satirlarini temizleyip hizali olarak yeniden doldur
+	if ozet_satir_kutusu != null:
+		for cocuk in ozet_satir_kutusu.get_children():
+			cocuk.queue_free()
+		var odul: int = 1500 if karar == "polis" else 6000
+		var tazminat_metni: String = "-" + borc_bicimlendir(tazminat_toplami) if tazminat_toplami > 0 else "0"
+		fatura_satiri_ekle(ozet_satir_kutusu, METINLER["ozet_baslangic"], borc_bicimlendir(baslangic_bakiyesi), renk_murekkep)
+		fatura_satiri_ekle(ozet_satir_kutusu, METINLER["ozet_tazminat"], tazminat_metni, renk_bakiye_uyari if tazminat_toplami > 0 else renk_murekkep)
+		fatura_satiri_ekle(ozet_satir_kutusu, METINLER["ozet_odul"], "+" + borc_bicimlendir(odul), Color(0.16, 0.42, 0.22, 1.0))
+		fatura_satiri_ekle(ozet_satir_kutusu, "Vardiya gideri:", "-300", renk_murekkep)
+
+		var alt_cizgi: Label = Label.new()
+		alt_cizgi.text = "----------------------------------------"
+		alt_cizgi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		alt_cizgi.add_theme_color_override("font_color", Color(0.28, 0.25, 0.20, 0.8))
+		alt_cizgi.add_theme_font_size_override("font_size", 13)
+		ozet_satir_kutusu.add_child(alt_cizgi)
+
+		var bakiye_renk: Color = renk_bakiye_uyari if bakiye < 0 else renk_murekkep
+		fatura_satiri_ekle(ozet_satir_kutusu, METINLER["ozet_kalan"], borc_bicimlendir(bakiye), bakiye_renk, true, 18)
 	vardiya_ozeti_paneli.visible = true
 
 
 func gazeteyi_goster() -> void:
-	# Ozet panelini kapat ve karara gore sabah gazetesini goster
+	# Ozet panelini kapat ve sabah gazetesini alttan merkeze 0.6s kaydirarak ac
 	vardiya_ozeti_paneli.visible = false
 	if karar == "polis":
 		gazete_manset.text = METINLER["gazete_polis_manset"]
@@ -1880,6 +2110,32 @@ func gazeteyi_goster() -> void:
 		gazete_manset.text = METINLER["gazete_karaborsa_manset"]
 		gazete_altyazi.text = METINLER["gazete_karaborsa_altyazi"]
 	gazete_paneli.visible = true
+	gazete_paneli.offset_top = 420.0
+	gazete_paneli.offset_bottom = 860.0
+	gazete_paneli.rotation = deg_to_rad(-6.0)
+	if gazete_tween != null and gazete_tween.is_valid():
+		gazete_tween.kill()
+	gazete_tween = create_tween()
+	gazete_tween.set_parallel(true)
+	gazete_tween.set_trans(Tween.TRANS_CUBIC)
+	gazete_tween.set_ease(Tween.EASE_OUT)
+	gazete_tween.tween_property(gazete_paneli, "offset_top", -220.0, 0.6)
+	gazete_tween.tween_property(gazete_paneli, "offset_bottom", 220.0, 0.6)
+	gazete_tween.tween_property(gazete_paneli, "rotation", 0.0, 0.6)
+
+
+func hikaye_secildi() -> void:
+	# Ana menuyu ve blur'u yumusakca gizleyip Borc Ihbarnamesini baslat
+	if ana_ekran_gecis_suruyor or oyun_basladi:
+		return
+	ana_ekran_gecis_suruyor = true
+	var menu_fade: Tween = create_tween()
+	menu_fade.tween_property(ana_ekran, "modulate:a", 0.0, 0.4)
+	await menu_fade.finished
+	ana_ekran.visible = false
+	ana_ekran.modulate.a = 1.0
+	ana_ekran_gecis_suruyor = false
+	acilis_ekranini_baslat()
 
 
 func acilis_ekranini_baslat() -> void:
@@ -1929,6 +2185,8 @@ func oyunu_baslat() -> void:
 	if oyun_basladi:
 		return
 	oyun_basladi = true
+	# Ihbarname bittikten hemen sonra yagmur ve radyoyu 2.5s fade-in ile ac
+	ortam_seslerini_ac()
 	# Ilk tren oyun basladiktan 12 saniye sonra gecsin
 	tren_sayaci = tren_ilk_gecis_suresi
 	if borc_paneli != null:
@@ -1940,7 +2198,7 @@ func oyunu_baslat() -> void:
 
 
 func oyunu_yeniden_baslat() -> void:
-	# Calisan sesleri, tren gecisini, ziyaretci animasyonunu ve radyo tween'ini temiz sifirla
+	# Calisan sesleri, tren gecisini, ziyaretci animasyonunu ve tween'leri temiz sifirla
 	ziyaretci_sesini_durdur()
 	ziyaretci_tween_durdur()
 	if ziyaretci_anim_oynatici != null:
@@ -1952,6 +2210,12 @@ func oyunu_yeniden_baslat() -> void:
 	if radyo_tween != null and radyo_tween.is_valid():
 		radyo_tween.kill()
 		radyo_tween = null
+	if yagmur_fade_tween != null and yagmur_fade_tween.is_valid():
+		yagmur_fade_tween.kill()
+		yagmur_fade_tween = null
+	if gazete_tween != null and gazete_tween.is_valid():
+		gazete_tween.kill()
+		gazete_tween = null
 	# Ana ekran ve ihbarnameyi atlayip dogrudan oyuna donmek icin isaret birak
 	get_tree().root.set_meta("ana_ekrani_atla", true)
 	# Sahneyi yeniden yukleyerek tum degiskenleri sifirla (sesler tek kopya devam eder)

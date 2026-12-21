@@ -353,9 +353,9 @@ func meshleri_topla(dugum: Node, liste: Array[MeshInstance3D]) -> void:
 	# Dugum bossa hata vermeden cik
 	if dugum == null:
 		return
-	# Alt agactaki tum MeshInstance3D dugumlerini guvenli sekilde topla (.glb dahil)
+	# Alt agactaki tum MeshInstance3D dugumlerini guvenli sekilde topla (seffaf muhur haric)
 	for cocuk in dugum.get_children():
-		if cocuk is MeshInstance3D:
+		if cocuk is MeshInstance3D and cocuk.name != "MuzeMuhruQuad":
 			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
 			liste.append(mesh_dugumu)
 		meshleri_topla(cocuk, liste)
