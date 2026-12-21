@@ -186,6 +186,9 @@ emission_energy_multiplier = 2.0
 radius = 0.022
 height = 0.044
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_radyo"]
+size = Vector3(0.34, 0.32, 0.24)
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_oyuncu"]
 radius = 0.3
 height = 1.7
@@ -450,8 +453,26 @@ script = ExtResource("4_kamera")
 
 [node name="Dekor" type="Node3D" parent="." unique_id=1900003001]
 
-[node name="Radyo" parent="Dekor" unique_id=1900003002 instance=ExtResource("7_radyo")]
-transform = Transform3D(-0.120446, 0, -0.258298, 0, 0.285, 0, 0.258298, 0, -0.120446, 0.7, 1.022, -1.72)
+[node name="Radyo" type="StaticBody3D" parent="Dekor" unique_id=1900003002 groups=["etkilesim", "radyo"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7, 1.022, -1.72)
+collision_layer = 2
+collision_mask = 0
+
+[node name="RadyoModeli" parent="Dekor/Radyo" unique_id=1900003020 instance=ExtResource("7_radyo")]
+transform = Transform3D(-0.120446, 0, -0.258298, 0, 0.285, 0, 0.258298, 0, -0.120446, 0, 0, 0)
+
+[node name="RadyoCarpisma" type="CollisionShape3D" parent="Dekor/Radyo" unique_id=1900003021]
+transform = Transform3D(-0.422618, 0, -0.906308, 0, 1, 0, 0.906308, 0, -0.422618, 0, 0.04, 0)
+shape = SubResource("BoxShape3D_radyo")
+
+[node name="RadyoIsigi" type="OmniLight3D" parent="Dekor/Radyo" unique_id=1900003022]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.08, 0.03, 0.14)
+light_color = Color(1, 0.72, 0.3, 1)
+light_energy = 0.25
+omni_range = 0.55
+
+[node name="RadyoNotaNoktasi" type="Marker3D" parent="Dekor/Radyo" unique_id=1900003023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, 0)
 
 [node name="Zarflar" parent="Dekor" unique_id=1900003003 instance=ExtResource("8_zarf")]
 transform = Transform3D(0.26428095, 0, 0.4244474, 0, 0.5, 0, -0.4244474, 0, 0.26428095, 0.3793309, 0.915, -1.8013897)

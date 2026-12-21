@@ -49,6 +49,13 @@ const METINLER: Dictionary = {
 	"ihbarname_govde": "Gar Kayıp Eşya Bürosu'nun devri nedeniyle doğan 12.000 TL borcun ödenmesi gerekmektedir. Ödeme yapılmazsa büro kapatılacaktır.",
 	"ihbarname_alt": "— Banka",
 	"ihbarname_atla": "Atla",
+	"nisan_telefon": "Telefon",
+	"nisan_cekmece": "Çekmece",
+	"nisan_uv_feneri": "UV Feneri Al",
+	"nisan_salter": "Şalter",
+	"nisan_radyo_kapat": "Radyoyu Kapat",
+	"nisan_radyo_ac": "Radyoyu Aç",
+	"nisan_incele": "İncele",
 }
 
 # Oyun durum degiskenleri
@@ -85,6 +92,17 @@ const telefon_titresim_hizi: float = 45.0
 var telefon_baslangic_x: float = 0.0
 var telefon_titresim_zamani: float = 0.0
 
+# Radyo ses gecisi ve nota efekti sabitleri
+const radyo_kapali_ses: float = -80.0
+const radyo_ses_gecis_suresi: float = 0.15
+const nota_aralik_min: float = 0.8
+const nota_aralik_max: float = 1.1
+const nota_omur: float = 1.6
+var radyo_acik: bool = true
+var radyo_ses_tween: Tween
+var nota_sayaci: float = 0.6
+var aktif_notalar: Array = []
+
 # .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
 @onready var masa_dugumu: Node3D = $Masa
 @onready var sandalye_noktasi: Marker3D = $SandalyeNoktasi
@@ -94,6 +112,8 @@ var telefon_titresim_zamani: float = 0.0
 @onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
+@onready var radyo_isigi: OmniLight3D = $Dekor/Radyo/RadyoIsigi
+@onready var radyo_nota_noktasi: Marker3D = $Dekor/Radyo/RadyoNotaNoktasi
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
 @onready var muze_muhru_yazisi: Label3D = $Bros/MuzeMuhruYazisi
@@ -158,7 +178,13 @@ func sahne_nesnelerini_hazirla() -> void:
 	cekmece_acik_z = cekmece_kapali_z + 0.40
 
 	# Telefonun .tscn icindeki baslangic X konumunu titresim icin sakla
-	telefon_baslangic_x = telefon_dugumu.position.x
+	if telefon_dugumu != null:
+		telefon_baslangic_x = telefon_dugumu.position.x
+
+	# Radyo oyun basinda (ve Yeniden Basla'da) acik baslasin
+	radyo_acik = true
+	if radyo_isigi != null:
+		radyo_isigi.visible = true
 
 	# Tavan lambasinda golgeyi kapat ve sadece ampul mesh'ine sicak emission ver
 	ust_lamba_ayarla(ust_lamba_dugumu)
@@ -211,18 +237,20 @@ func ust_lamba_ayarla(dugum: Node) -> void:
 
 func _process(delta: float) -> void:
 	# Muze brosunde muhur goruldugunde telefon karar verilene kadar sag-sol titresin
-	if telefon_dugumu == null:
-		return
-	if bros_masada and muhur_goruldu and karar == "" and not telefon_paneli_acik and not vardiya_bitti:
-		telefon_titresim_zamani += delta
-		# 1.2 saniye titreyip 1.0 saniye durarak calisiyor hissi ver
-		if fmod(telefon_titresim_zamani, 2.2) < 1.2:
-			telefon_dugumu.position.x = telefon_baslangic_x + sin(telefon_titresim_zamani * telefon_titresim_hizi) * telefon_titresim_genlik
-		else:
+	if telefon_dugumu != null:
+		if bros_masada and muhur_goruldu and karar == "" and not telefon_paneli_acik and not vardiya_bitti:
+			telefon_titresim_zamani += delta
+			# 1.2 saniye titreyip 1.0 saniye durarak calisiyor hissi ver
+			if fmod(telefon_titresim_zamani, 2.2) < 1.2:
+				telefon_dugumu.position.x = telefon_baslangic_x + sin(telefon_titresim_zamani * telefon_titresim_hizi) * telefon_titresim_genlik
+			else:
+				telefon_dugumu.position.x = telefon_baslangic_x
+		elif telefon_titresim_zamani > 0.0:
 			telefon_dugumu.position.x = telefon_baslangic_x
-	elif telefon_titresim_zamani > 0.0:
-		telefon_dugumu.position.x = telefon_baslangic_x
-		telefon_titresim_zamani = 0.0
+			telefon_titresim_zamani = 0.0
+
+	# Radyo acikken ustunden yavasca yukselen nota efektlerini guncelle
+	radyo_notalarini_guncelle(delta)
 
 
 func masa_malzemesini_ayarla(dugum: Node) -> void:
@@ -304,10 +332,119 @@ func uv_isigi_kur() -> void:
 	add_child(uv_isigi)
 
 
+func muzik_oynaticisini_bul() -> AudioStreamPlayer:
+	# Kalici SesYoneticisi icindeki MuzikOynatici dugumunu dondur
+	var dugum: Node = get_tree().root.get_node_or_null("SesYoneticisi/MuzikOynatici")
+	if dugum is AudioStreamPlayer:
+		return dugum as AudioStreamPlayer
+	return null
+
+
+func radyo_tiklaninca() -> void:
+	# Ziyaretci varken, panel acikken veya vardiya bittiginde radyo degistirilmesin
+	if ziyaretci_aktif or telefon_paneli_acik or vardiya_bitti:
+		return
+	if kamera_dugumu != null and kamera_dugumu.pencere_modu:
+		return
+
+	# Radyo durumunu tersine cevir ve gosterge isigi ile kamera bilgisini guncelle
+	radyo_acik = not radyo_acik
+	if kamera_dugumu != null:
+		kamera_dugumu.radyo_acik = radyo_acik
+	if radyo_isigi != null:
+		radyo_isigi.visible = radyo_acik
+
+	# Muzigi durdurmak yerine canli yayin gibi 0.15 saniyede kisip ac
+	var muzik_oynatici: AudioStreamPlayer = muzik_oynaticisini_bul()
+	if muzik_oynatici != null:
+		if radyo_ses_tween != null and radyo_ses_tween.is_valid():
+			radyo_ses_tween.kill()
+		var hedef_ses: float = muzik_ses if radyo_acik else radyo_kapali_ses
+		radyo_ses_tween = create_tween()
+		radyo_ses_tween.tween_property(muzik_oynatici, "volume_db", hedef_ses, radyo_ses_gecis_suresi)
+
+
+func radyo_notasi_olustur() -> void:
+	# Radyonun ustunden hafif S cizerek yukselecek gecici nota etiketi uret
+	if radyo_nota_noktasi == null:
+		return
+	var nota: Label3D = Label3D.new()
+	nota.text = "♪" if randf() < 0.55 else "♫"
+	nota.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	nota.shaded = false
+	nota.pixel_size = 0.0022
+	nota.font_size = 44
+	nota.outline_size = 6
+	nota.modulate = Color(1.0, 0.88, 0.55, 0.0)
+	nota.outline_modulate = Color(0.18, 0.10, 0.04, 0.0)
+	var baslangic_konum: Vector3 = radyo_nota_noktasi.global_position + Vector3(randf_range(-0.05, 0.05), 0.0, randf_range(-0.03, 0.03))
+	add_child(nota)
+	nota.global_position = baslangic_konum
+	aktif_notalar.append({
+		"dugum": nota,
+		"yas": 0.0,
+		"baslangic": baslangic_konum,
+		"faz": randf_range(0.0, TAU),
+		"genlik": randf_range(0.03, 0.055),
+		"yukselme": randf_range(0.32, 0.42),
+	})
+
+
+func radyo_notalarini_guncelle(delta: float) -> void:
+	# Yeni nota yalnizca oyun aktifken ve radyo acikken uretilir
+	if oyun_basladi and radyo_acik and not vardiya_bitti and radyo_nota_noktasi != null:
+		nota_sayaci -= delta
+		if nota_sayaci <= 0.0:
+			radyo_notasi_olustur()
+			nota_sayaci = randf_range(nota_aralik_min, nota_aralik_max)
+
+	# Mevcut notalari hareket ettir, soldur ve omru bitince temizle (bellek sizintisi olmasin)
+	var indeks: int = aktif_notalar.size() - 1
+	while indeks >= 0:
+		var kayit_oge: Variant = aktif_notalar[indeks]
+		if not (kayit_oge is Dictionary):
+			aktif_notalar.remove_at(indeks)
+			indeks -= 1
+			continue
+		var kayit: Dictionary = kayit_oge as Dictionary
+		var nota: Label3D = kayit.get("dugum") as Label3D
+		if nota == null or not is_instance_valid(nota):
+			aktif_notalar.remove_at(indeks)
+			indeks -= 1
+			continue
+		var yas: float = float(kayit.get("yas", 0.0)) + delta
+		kayit["yas"] = yas
+		if yas >= nota_omur:
+			nota.queue_free()
+			aktif_notalar.remove_at(indeks)
+			indeks -= 1
+			continue
+		var oran: float = yas / nota_omur
+		var baslangic: Vector3 = kayit.get("baslangic", Vector3.ZERO)
+		var faz: float = float(kayit.get("faz", 0.0))
+		var genlik: float = float(kayit.get("genlik", 0.04))
+		var yukselme: float = float(kayit.get("yukselme", 0.36))
+		# Hafif S cizerek yukari suzulme hareketi
+		var yatay_kayma: float = sin(oran * TAU * 1.15 + faz) * genlik
+		nota.global_position = baslangic + Vector3(yatay_kayma, oran * yukselme, 0.0)
+		var alfa: float = 1.0
+		if oran < 0.2:
+			alfa = oran / 0.2
+		elif oran > 0.45:
+			alfa = clampf(1.0 - (oran - 0.45) / 0.55, 0.0, 1.0)
+		nota.modulate.a = alfa
+		nota.outline_modulate.a = alfa * 0.85
+		indeks -= 1
+
+
 func sesleri_kur() -> void:
 	# Yeniden baslatmada seslerin ust uste binmemesi icin kokte tek bir SesYoneticisi tut
 	var mevcut_ses: Node = get_tree().root.get_node_or_null("SesYoneticisi")
 	if mevcut_ses != null:
+		# Yeniden baslatildiginda radyo muzigini normal seviyesine geri ac
+		var mevcut_muzik: AudioStreamPlayer = muzik_oynaticisini_bul()
+		if mevcut_muzik != null:
+			mevcut_muzik.volume_db = muzik_ses
 		return
 
 	# Kalici ses kapsayicisi olustur
@@ -1121,6 +1258,17 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera_dugumu.diyalog_paneli = diyalog_paneli
 	# Pencere modunda sari outline gosterilecek masa ustu esyalarini bildir
 	kamera_dugumu.pencere_esyalari = [etkilesim_kubu, bros_dugumu]
+	# Radyo durumunu ve crosshair alt etiketlerini kameraya aktar
+	kamera_dugumu.radyo_acik = radyo_acik
+	kamera_dugumu.nisan_etiketleri = {
+		"telefon": METINLER["nisan_telefon"],
+		"cekmece": METINLER["nisan_cekmece"],
+		"uv_feneri": METINLER["nisan_uv_feneri"],
+		"salter": METINLER["nisan_salter"],
+		"radyo_kapat": METINLER["nisan_radyo_kapat"],
+		"radyo_ac": METINLER["nisan_radyo_ac"],
+		"incele": METINLER["nisan_incele"],
+	}
 
 	# Kapatma butonu _ready sirasinda henuz atanmadigi icin burada bagla
 	var kapat_butonu: Button = arayuz["kapat_butonu"]
@@ -1134,6 +1282,7 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera_dugumu.salter_tiklandi.connect(salter_tiklaninca)
 	kamera_dugumu.cekmece_tiklandi.connect(cekmece_tiklaninca)
 	kamera_dugumu.uv_feneri_tiklandi.connect(uv_feneri_tiklaninca)
+	kamera_dugumu.radyo_tiklandi.connect(radyo_tiklaninca)
 
 	# Oyuncuyu SandalyeNoktasi konumuna ve bakis acisina yerlestir
 	kamera_dugumu.baslangic_konumuna_yerlestir()

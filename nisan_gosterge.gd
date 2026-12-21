@@ -2,21 +2,51 @@ extends Control
 
 # Crosshair renk, boyut ve gecis sabitleri (dis dosya kullanmadan _draw ile cizilir)
 const normal_renk: Color = Color(1.0, 1.0, 1.0, 0.85)
-const etkilesim_renk: Color = Color(1.0, 0.86, 0.35, 0.96)
+const etkilesim_renk: Color = Color(1.0, 0.84, 0.32, 0.96)
 const normal_yaricap: float = 9.0
-const etkilesim_yaricap: float = 17.0
+const etkilesim_yaricap: float = 13.0
 const boyut_gecis_hizi: float = 14.0
 
-# Aktif hedef turu: "", "telefon", "cekmece", "salter", "esya"
+# Aktif hedef turu ve altinda gorunecek kisa etiket
 var hedef_turu: String = ""
+var etiket_metni: String = ""
 var mevcut_yaricap: float = normal_yaricap
+var etiket_yazisi: Label
 
 
-func durum_ayarla(yeni_tur: String) -> void:
-	# Sadece tur degistiginde yeniden cizim iste
-	if hedef_turu == yeni_tur:
+func _ready() -> void:
+	# Alt etiketin 64x64 kontrol sinirinin disinda kirpilmadan gorunmesini sagla
+	clip_contents = false
+
+	# Halkanin hemen altinda ortalanmis, ince koyu dis cizgili kucuk etiket olustur
+	etiket_yazisi = Label.new()
+	etiket_yazisi.name = "NisanEtiketi"
+	etiket_yazisi.text = ""
+	etiket_yazisi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etiket_yazisi.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	etiket_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	etiket_yazisi.position = Vector2(-78.0, 49.0)
+	etiket_yazisi.size = Vector2(220.0, 26.0)
+	etiket_yazisi.visible = false
+	etiket_yazisi.add_theme_color_override("font_color", Color(1.0, 0.96, 0.86, 0.98))
+	etiket_yazisi.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 0.92))
+	etiket_yazisi.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.65))
+	etiket_yazisi.add_theme_constant_override("outline_size", 4)
+	etiket_yazisi.add_theme_constant_override("shadow_offset_x", 1)
+	etiket_yazisi.add_theme_constant_override("shadow_offset_y", 1)
+	etiket_yazisi.add_theme_font_size_override("font_size", 15)
+	add_child(etiket_yazisi)
+
+
+func durum_ayarla(yeni_tur: String, yeni_etiket: String = "") -> void:
+	# Sadece tur veya etiket degistiginde guncelle
+	if hedef_turu == yeni_tur and etiket_metni == yeni_etiket:
 		return
 	hedef_turu = yeni_tur
+	etiket_metni = yeni_etiket
+	if etiket_yazisi != null:
+		etiket_yazisi.text = yeni_etiket
+		etiket_yazisi.visible = (yeni_tur != "" and yeni_etiket != "")
 	queue_redraw()
 
 
@@ -36,42 +66,7 @@ func _draw() -> void:
 	var etkilesimli: bool = hedef_turu != ""
 	var renk: Color = etkilesim_renk if etkilesimli else normal_renk
 
-	# Dis ince halka
+	# Dis ince halka ve ortadaki kucuk nokta (etkilesimde ikisi de sicak sari/amber olur)
 	var cizgi_kalinligi: float = 2.0 if etkilesimli else 1.5
 	draw_arc(merkez, mevcut_yaricap, 0.0, TAU, 36, renk, cizgi_kalinligi, true)
-
-	# Etkilesimli olmayan yerde sadece orta nokta goster
-	if not etkilesimli:
-		draw_circle(merkez, 2.0, renk)
-		return
-
-	# Hedef grubuna gore basit vektor ikon ciz
-	if hedef_turu == "telefon":
-		# Hafif kavisli ahize govdesi ve iki yuvarlak ucu
-		var yay_merkez: Vector2 = merkez + Vector2(0.0, 5.0)
-		draw_arc(yay_merkez, 9.0, deg_to_rad(205.0), deg_to_rad(335.0), 18, renk, 2.6, true)
-		draw_circle(merkez + Vector2(-7.8, 1.8), 3.0, renk)
-		draw_circle(merkez + Vector2(7.8, 1.8), 3.0, renk)
-	elif hedef_turu == "cekmece":
-		# Kucuk dikdortgen cekmece on yuzu ve ortasinda yatay tutamak
-		var kutu: Rect2 = Rect2(merkez + Vector2(-8.0, -5.0), Vector2(16.0, 10.0))
-		draw_rect(kutu, renk, false, 1.8)
-		draw_line(merkez + Vector2(-3.5, 0.0), merkez + Vector2(3.5, 0.0), renk, 2.0, true)
-	elif hedef_turu == "salter":
-		# Kucuk kare salter kutusu, pivot ve yukari-saga egik kol
-		var kare: Rect2 = Rect2(merkez + Vector2(-6.0, -6.0), Vector2(12.0, 12.0))
-		draw_rect(kare, renk, false, 1.8)
-		var pivot: Vector2 = merkez + Vector2(0.0, 2.5)
-		var uc: Vector2 = merkez + Vector2(4.2, -4.0)
-		draw_circle(pivot, 1.6, renk)
-		draw_line(pivot, uc, renk, 2.2, true)
-		draw_circle(uc, 1.8, renk)
-	else:
-		# Saat/kup, bros ve UV feneri icin halka icinde kucuk elmas (4 noktali polygon)
-		var noktalar: PackedVector2Array = PackedVector2Array([
-			merkez + Vector2(0.0, -6.5),
-			merkez + Vector2(5.5, 0.0),
-			merkez + Vector2(0.0, 6.5),
-			merkez + Vector2(-5.5, 0.0),
-		])
-		draw_colored_polygon(noktalar, renk)
+	draw_circle(merkez, 2.0, renk)

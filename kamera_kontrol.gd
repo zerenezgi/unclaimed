@@ -7,6 +7,7 @@ signal telefon_tiklandi
 signal salter_tiklandi
 signal cekmece_tiklandi
 signal uv_feneri_tiklandi
+signal radyo_tiklandi
 
 # Hareket ve etkilesim sabitleri (kolay ayar icin en ustte)
 const hareket_hizi: float = 1.6
@@ -79,6 +80,10 @@ var eski_donusum: Transform3D
 var inceleme_noktasi: Node3D
 var inceleme_isigi: OmniLight3D
 var inceleme_dolgu_isigi: OmniLight3D
+
+# Crosshair alt etiketleri ve radyo acik/kapali durumu
+var radyo_acik: bool = true
+var nisan_etiketleri: Dictionary = {}
 
 # Kamera altindaki RayCast3D ve ekrandaki arayuz referanslari
 var isin: RayCast3D
@@ -221,7 +226,7 @@ func kilitle(durum: bool) -> void:
 		if crosshair != null:
 			crosshair.visible = false
 			if crosshair.has_method("durum_ayarla"):
-				crosshair.call("durum_ayarla", "")
+				crosshair.call("durum_ayarla", "", "")
 		imlec_ayarla(false)
 	else:
 		if crosshair != null:
@@ -239,7 +244,7 @@ func pencere_moduna_gec() -> void:
 	if crosshair != null:
 		crosshair.visible = false
 		if crosshair.has_method("durum_ayarla"):
-			crosshair.call("durum_ayarla", "")
+			crosshair.call("durum_ayarla", "", "")
 	imlec_ayarla(false)
 
 	# Hedef sandalye konumunu ve acisini oku
@@ -320,8 +325,8 @@ func tek_isin_nesne_bul(ekran_noktasi: Vector2) -> Node3D:
 	if sonuc.is_empty():
 		return null
 	var hedef: Object = sonuc.get("collider")
-	# Pencere modunda cekmece ve UV feneri tiklanamasin
-	if hedef is Node3D and hedef.is_in_group("etkilesim") and not hedef.is_in_group("cekmece") and not hedef.is_in_group("uv_feneri"):
+	# Pencere modunda cekmece, UV feneri ve radyo tiklanamasin
+	if hedef is Node3D and hedef.is_in_group("etkilesim") and not hedef.is_in_group("cekmece") and not hedef.is_in_group("uv_feneri") and not hedef.is_in_group("radyo"):
 		return hedef as Node3D
 	return null
 
@@ -497,7 +502,7 @@ func inceleme_baslat(nesne: Node3D) -> void:
 	if crosshair != null:
 		crosshair.visible = false
 		if crosshair.has_method("durum_ayarla"):
-			crosshair.call("durum_ayarla", "")
+			crosshair.call("durum_ayarla", "", "")
 	imlec_ayarla(false)
 	# Inceleme modunun basladigini bildir
 	inceleme_basladi.emit()
@@ -606,6 +611,8 @@ func _input(olay: InputEvent) -> void:
 					cekmece_tiklandi.emit()
 				elif hedef.is_in_group("uv_feneri"):
 					uv_feneri_tiklandi.emit()
+				elif hedef.is_in_group("radyo"):
+					radyo_tiklandi.emit()
 				else:
 					inceleme_baslat(hedef)
 				return
@@ -654,18 +661,32 @@ func _physics_process(_delta: float) -> void:
 	if crosshair == null or isin == null:
 		return
 
-	# Isin bir nesneye carpiyor mu kontrol et ve hedef grubuna gore crosshair ikonunu guncelle
+	# Isin bir nesneye carpiyor mu kontrol et ve hedef grubuna gore crosshair etiketini guncelle
 	var hedef_turu: String = ""
+	var etiket: String = ""
 	if isin.is_colliding():
 		var hedef: Object = isin.get_collider()
 		if hedef != null and hedef.is_in_group("etkilesim"):
 			if hedef.is_in_group("telefon"):
 				hedef_turu = "telefon"
+				etiket = str(nisan_etiketleri.get("telefon", "Telefon"))
 			elif hedef.is_in_group("cekmece"):
 				hedef_turu = "cekmece"
+				etiket = str(nisan_etiketleri.get("cekmece", "Çekmece"))
+			elif hedef.is_in_group("uv_feneri"):
+				hedef_turu = "uv_feneri"
+				etiket = str(nisan_etiketleri.get("uv_feneri", "UV Feneri Al"))
 			elif hedef.is_in_group("salter"):
 				hedef_turu = "salter"
+				etiket = str(nisan_etiketleri.get("salter", "Şalter"))
+			elif hedef.is_in_group("radyo"):
+				hedef_turu = "radyo"
+				if radyo_acik:
+					etiket = str(nisan_etiketleri.get("radyo_kapat", "Radyoyu Kapat"))
+				else:
+					etiket = str(nisan_etiketleri.get("radyo_ac", "Radyoyu Aç"))
 			else:
 				hedef_turu = "esya"
+				etiket = str(nisan_etiketleri.get("incele", "İncele"))
 	if crosshair.has_method("durum_ayarla"):
-		crosshair.call("durum_ayarla", hedef_turu)
+		crosshair.call("durum_ayarla", hedef_turu, etiket)
