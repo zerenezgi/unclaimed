@@ -8,6 +8,13 @@ Yağmurlu bir tren garının gece vardiyası kayıp eşya bürosunda geçen, noi
 
 ---
 
+## Bağlantılar
+
+- **Oynanabilir Prototip (itch.io)**: [zerenezgi.itch.io/unclaimed](https://zerenezgi.itch.io/unclaimed)
+- **Oynanış / Demo Videosu (YouTube)**: [YouTube Demo Videosu](https://www.youtube.com/watch?v=uRl640L19D4)
+
+---
+
 ## Oyun Hakkında
 
 Kayıp eşya bürosunun devri nedeniyle üzerine kalan **-12.000 TL** bakiye (borç) ile gece vardiyasına başlıyorsun. Masana bırakılan eşyaları elinde 3D çevirip inceliyor, gizli izleri ortaya çıkarmak için UV feneri kullanıyor ve pencereye gelen ziyaretçilerin ifadelerini kanıtlarla karşılaştırarak karar veriyorsun. Vereceğin her karar, hem bakiyeni hem de sabah gazetesinin manşetini belirliyor.
