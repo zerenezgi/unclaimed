@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cuupwjj28kb16" path="res://ana_sahne.gd" id="1_ana"]
 [ext_resource type="PackedScene" uid="uid://bs3yrmvgt6dkv" path="res://modeller/masalambasi.glb" id="2_lamba"]
+[ext_resource type="PackedScene" uid="uid://bevi0pkewj57c" path="res://modeller/ofis_masasi.glb" id="3_masa"]
 
 [sub_resource type="Environment" id="Environment_gece"]
 background_mode = 1
@@ -76,17 +77,11 @@ size = Vector3(1.5, 1.2, 0.15)
 material = SubResource("StandardMaterial3D_duvar")
 size = Vector3(1.5, 1.2, 0.15)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ahsap"]
-albedo_color = Color(0.42, 0.27, 0.16, 1)
-roughness = 0.7
+[sub_resource type="BoxShape3D" id="BoxShape3D_masa_tabla"]
+size = Vector3(1.61, 0.03, 0.84)
 
-[sub_resource type="BoxMesh" id="BoxMesh_masa_tabla"]
-material = SubResource("StandardMaterial3D_ahsap")
-size = Vector3(2.2, 0.08, 0.9)
-
-[sub_resource type="BoxMesh" id="BoxMesh_masa_ayak"]
-material = SubResource("StandardMaterial3D_ahsap")
-size = Vector3(0.08, 0.71, 0.08)
+[sub_resource type="BoxShape3D" id="BoxShape3D_masa_alt"]
+size = Vector3(1.53, 0.76, 0.76)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kup"]
 size = Vector3(0.12, 0.12, 0.12)
@@ -150,32 +145,23 @@ size = Vector3(0.03, 0.03, 0.12)
 size = Vector3(0.07, 0.035, 0.035)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_ahsap"]
-albedo_color = Color(0.34, 0.21, 0.13, 1)
-roughness = 0.7
+albedo_color = Color(0.24, 0.15, 0.09, 1)
+roughness = 0.75
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_taban"]
-size = Vector3(0.54, 0.02, 0.5)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cekmece_on"]
-size = Vector3(0.54, 0.16, 0.025)
+size = Vector3(0.275, 0.012, 0.33)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_arka"]
-size = Vector3(0.54, 0.16, 0.02)
+size = Vector3(0.275, 0.085, 0.012)
 
 [sub_resource type="BoxMesh" id="BoxMesh_cekmece_yan"]
-size = Vector3(0.02, 0.16, 0.5)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cekmece_tutamak"]
-albedo_color = Color(0.65, 0.55, 0.3, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_cekmece_tutamak"]
-size = Vector3(0.14, 0.025, 0.03)
+size = Vector3(0.012, 0.085, 0.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_on"]
-size = Vector3(0.56, 0.18, 0.08)
+size = Vector3(0.3, 0.1, 0.05)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_cekmece_taban"]
-size = Vector3(0.54, 0.03, 0.5)
+size = Vector3(0.275, 0.02, 0.33)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_fener"]
 size = Vector3(0.2, 0.08, 0.08)
@@ -255,31 +241,22 @@ light_color = Color(0.45, 0.62, 0.95, 1)
 light_energy = 0.45
 omni_range = 4.2
 
-[node name="Masa" type="Node3D" parent="." unique_id=133155911]
+[node name="Masa" parent="." unique_id=133155911 instance=ExtResource("3_masa")]
+transform = Transform3D(0, 0, -0.38, 0, 0.38, 0, 0.38, 0, 0, 0, 0.002, -1.1)
+
+[node name="MasaCarpisma" type="StaticBody3D" parent="." unique_id=1920206948]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.1)
 
-[node name="MasaTablasi" type="MeshInstance3D" parent="Masa" unique_id=1920206948]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
-mesh = SubResource("BoxMesh_masa_tabla")
+[node name="MasaTablaCarpisma" type="CollisionShape3D" parent="MasaCarpisma" unique_id=804939589]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.775, 0)
+shape = SubResource("BoxShape3D_masa_tabla")
 
-[node name="MasaAyak1" type="MeshInstance3D" parent="Masa" unique_id=804939589]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.355, -0.38)
-mesh = SubResource("BoxMesh_masa_ayak")
-
-[node name="MasaAyak2" type="MeshInstance3D" parent="Masa" unique_id=1154062120]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.355, -0.38)
-mesh = SubResource("BoxMesh_masa_ayak")
-
-[node name="MasaAyak3" type="MeshInstance3D" parent="Masa" unique_id=10776026]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.355, 0.38)
-mesh = SubResource("BoxMesh_masa_ayak")
-
-[node name="MasaAyak4" type="MeshInstance3D" parent="Masa" unique_id=863089244]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.355, 0.38)
-mesh = SubResource("BoxMesh_masa_ayak")
+[node name="MasaAltCarpisma" type="CollisionShape3D" parent="MasaCarpisma" unique_id=1154062120]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, -0.02)
+shape = SubResource("BoxShape3D_masa_alt")
 
 [node name="Lamba" type="Node3D" parent="." unique_id=858623798]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.75, 0.79, -1.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.62, 0.79, -1.22)
 
 [node name="LambaModeli" parent="Lamba" unique_id=1209101975 instance=ExtResource("2_lamba")]
 transform = Transform3D(0.045205444, 0, -0.02711519, 0, 0.052713998, 0, 0.02711519, 0, 0.045205444, -0.0072000027, 0.18230003, 0.0015000105)
@@ -342,7 +319,7 @@ autowrap_mode = 2
 width = 230.0
 
 [node name="Telefon" type="StaticBody3D" parent="." unique_id=1984350421 groups=["etkilesim", "telefon"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.72, 0.79, -1.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0.79, -1.15)
 
 [node name="TelefonCarpisma" type="CollisionShape3D" parent="Telefon" unique_id=1241197986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0)
@@ -382,48 +359,38 @@ material_override = SubResource("StandardMaterial3D_salter_kol")
 mesh = SubResource("BoxMesh_salter_tutamac")
 
 [node name="Cekmece" type="StaticBody3D" parent="." unique_id=1631790155 groups=["cekmece", "etkilesim"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.58, 0.61, -0.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.584, 0.686, -0.717)
 
 [node name="CekmeceTaban" type="MeshInstance3D" parent="Cekmece" unique_id=1575538173]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.036, -0.17)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_taban")
 
-[node name="CekmeceOn" type="MeshInstance3D" parent="Cekmece" unique_id=1830574687]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.24)
-material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
-mesh = SubResource("BoxMesh_cekmece_on")
-
 [node name="CekmeceArka" type="MeshInstance3D" parent="Cekmece" unique_id=2009516699]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.24)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.33)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_arka")
 
 [node name="CekmeceSol" type="MeshInstance3D" parent="Cekmece" unique_id=2082663139]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.131, 0, -0.17)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_yan")
 
 [node name="CekmeceSag" type="MeshInstance3D" parent="Cekmece" unique_id=1855333964]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.131, 0, -0.17)
 material_override = SubResource("StandardMaterial3D_cekmece_ahsap")
 mesh = SubResource("BoxMesh_cekmece_yan")
 
-[node name="CekmeceTutamak" type="MeshInstance3D" parent="Cekmece" unique_id=1911022443]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0.265)
-material_override = SubResource("StandardMaterial3D_cekmece_tutamak")
-mesh = SubResource("BoxMesh_cekmece_tutamak")
-
 [node name="CekmeceOnCarpisma" type="CollisionShape3D" parent="Cekmece" unique_id=1982898418]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.01)
 shape = SubResource("BoxShape3D_cekmece_on")
 
 [node name="CekmeceTabanCarpisma" type="CollisionShape3D" parent="Cekmece" unique_id=1232883295]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.07, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.036, -0.17)
 shape = SubResource("BoxShape3D_cekmece_taban")
 
 [node name="UVFener" type="StaticBody3D" parent="Cekmece" unique_id=289314036 groups=["etkilesim", "uv_feneri"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 0.1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.006, -0.12)
 
 [node name="FenerCarpisma" type="CollisionShape3D" parent="Cekmece/UVFener" unique_id=997238533]
 shape = SubResource("BoxShape3D_fener")

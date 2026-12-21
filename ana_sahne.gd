@@ -76,6 +76,7 @@ const dolgu_isik_uv_orani: float = 0.30
 const uv_mesafe_siniri: float = 0.12
 
 # .tscn icindeki sabit 3D dugum referanslari (konum/olcek editorden ayarlanir)
+@onready var masa_dugumu: Node3D = $Masa
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
 @onready var bros_dugumu: StaticBody3D = $Bros
 @onready var bros_carpismasi: CollisionShape3D = $Bros/BrosCarpisma
@@ -139,7 +140,13 @@ func _ready() -> void:
 func sahne_nesnelerini_hazirla() -> void:
 	# Cekmece acilma/kapanma mesafesini .tscn konumundan oku (transform degistirilmez)
 	cekmece_kapali_z = cekmece_dugumu.position.z
-	cekmece_acik_z = cekmece_kapali_z + 0.36
+	cekmece_acik_z = cekmece_kapali_z + 0.30
+
+	# Masa modelinin dokusunu koruyup roughness degerini ayarla (cekmeceden once)
+	masa_malzemesini_ayarla(masa_dugumu)
+
+	# Sol ust cekmecenin model parcalarini (on yuz, plaka, tutamak) Cekmece altina bagla
+	cekmece_parcalarini_bagla()
 
 	# Bros oyun basinda gizli ve tiklanamaz olsun
 	bros_dugumu.visible = false
@@ -156,6 +163,43 @@ func sahne_nesnelerini_hazirla() -> void:
 
 	# Lamba modelinin golge ve malzeme ayarini uygula (konum/olcege dokunma)
 	lamba_malzemesini_ayarla(lamba_modeli)
+
+
+func masa_malzemesini_ayarla(dugum: Node) -> void:
+	# Masa modeli kendi dokusunu ve rengini korusun, sadece roughness 0.7 olsun
+	for cocuk in dugum.get_children():
+		if cocuk is MeshInstance3D:
+			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
+			if mesh_dugumu.mesh != null:
+				for i in range(mesh_dugumu.mesh.get_surface_count()):
+					var mevcut_malzeme: Material = mesh_dugumu.get_active_material(i)
+					if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
+						var yeni_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
+						if yeni_malzeme != null:
+							yeni_malzeme.roughness = 0.7
+							mesh_dugumu.set_surface_override_material(i, yeni_malzeme)
+		masa_malzemesini_ayarla(cocuk)
+
+
+func cekmece_parcalarini_bagla() -> void:
+	# Godot GLB importu noktalari alt cizgiye cevirebildigi icin her iki adi da ara
+	var parca_gruplari: Array = [
+		["Cube_135", "Cube.135"],
+		["Cylinder_005", "Cylinder.005"],
+		["BezierCurve"],
+	]
+	for adaylar in parca_gruplari:
+		var bulunan: Node = null
+		for ad in adaylar:
+			var sonuc: Node = masa_dugumu.find_child(str(ad), true, false)
+			if sonuc != null:
+				bulunan = sonuc
+				break
+		if bulunan != null:
+			# Dunya konum/olcek/donusunu koruyarak Cekmece dugumune tasi
+			bulunan.reparent(cekmece_dugumu, true)
+		else:
+			push_warning("Cekmece parcasi bulunamadi: " + str(adaylar[0]))
 
 
 func lamba_malzemesini_ayarla(dugum: Node) -> void:
