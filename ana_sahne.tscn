@@ -101,11 +101,11 @@ size = Vector3(1.865, 0.04, 0.977)
 size = Vector3(1.78, 0.875, 0.88)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_kup"]
-size = Vector3(0.13, 0.035, 0.17)
+size = Vector3(0.185, 0.06, 0.24)
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_bros"]
-height = 0.03
-radius = 0.065
+height = 0.05
+radius = 0.092
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bros"]
 albedo_color = Color(0.82, 0.64, 0.26, 1)
@@ -460,7 +460,7 @@ transform = Transform3D(0.26428095, 0, 0.4244474, 0, 0.5, 0, -0.4244474, 0, 0.26
 transform = Transform3D(-5.8136146e-10, 0, -0.0133, 0, 0.0133, 0, 0.0133, 0, -5.8136146e-10, -1.6722319, 1.261, -2.1128435)
 
 [node name="Askilik" parent="Dekor" unique_id=1900003006 instance=ExtResource("11_askilik")]
-transform = Transform3D(0, 0, 0.45, 0, 0.45, 0, -0.45, 0, 0, -2.42, 1.68, -1.62)
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.6778698, 1.68, -2.1286275)
 
 [node name="UstLamba" parent="Dekor" unique_id=1900003007 instance=ExtResource("12_ust_lamba")]
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 5.056361, -0.3)

@@ -19,6 +19,23 @@ const sandalye_gecis_suresi: float = 0.6
 const pencere_gecis_suresi: float = 0.8
 const goz_yuksekligi: float = 1.35
 
+# Inceleme isik sabitleri (parlama yapmayan sicak beyaz iki zayif isik)
+const inceleme_ana_enerji: float = 0.42
+const inceleme_ana_konum: Vector3 = Vector3(0.42, 0.38, -0.18)
+const inceleme_ana_renk: Color = Color(1.0, 0.94, 0.84)
+const inceleme_ana_menzil: float = 1.8
+const inceleme_dolgu_enerji: float = 0.16
+const inceleme_dolgu_konum: Vector3 = Vector3(-0.45, -0.12, -0.22)
+const inceleme_dolgu_renk: Color = Color(1.0, 0.95, 0.88)
+const inceleme_dolgu_menzil: float = 1.8
+
+# Pencere modu dis cizgi (outline) ve hover parlama sabitleri
+const outline_kalinlik: float = 0.0035
+const outline_hover_kalinlik: float = 0.0045
+const outline_rengi: Color = Color(1.0, 0.86, 0.25, 1.0)
+const hover_dolgu_rengi: Color = Color(1.0, 0.93, 0.55, 0.34)
+const fare_tolerans_piksel: float = 10.0
+
 # Fare donus hassasiyeti
 var hassasiyet: float = 0.0025
 # Inceleme sirasinda nesne dondurme hassasiyeti
@@ -43,9 +60,14 @@ var eski_kamera_konumu: Vector3
 var eski_yatay_aci: float = 0.0
 var eski_dikey_aci: float = 0.0
 var diyalog_paneli: Control
-# Fare uzerine gelince vurgulanan nesne ve eski emisyon degerleri
+# Pencere modunda sari outline gosterilecek masa ustu esyalari ve shader kaynaklari
+var pencere_esyalari: Array = []
+var outline_shader: Shader
+var hover_dolgu_shader: Shader
+var pencere_overlay_kayitlari: Dictionary = {}
+var gecici_hover_kayitlari: Array = []
+# Fare uzerine gelince vurgulanan nesne
 var vurgulu_nesne: Node3D
-var eski_emisyonlar: Array[Dictionary] = []
 
 # Inceleme modu durum degiskenleri
 var inceleme_modu: bool = false
@@ -53,17 +75,14 @@ var surukleniyor: bool = false
 var incelenen_nesne: Node3D
 var eski_ebeveyn: Node
 var eski_donusum: Transform3D
-# Nesnenin kameranin onunde duracagi nokta ve dolgu isigi
+# Nesnenin kameranin onunde duracagi nokta ve iki zayif isik
 var inceleme_noktasi: Node3D
 var inceleme_isigi: OmniLight3D
-
-# Crosshair icin normal ve etkilesim renkleri
-var normal_renk: Color = Color(1.0, 1.0, 1.0, 0.85)
-var etkilesim_renk: Color = Color(0.25, 1.0, 0.45, 1.0)
+var inceleme_dolgu_isigi: OmniLight3D
 
 # Kamera altindaki RayCast3D ve ekrandaki arayuz referanslari
 var isin: RayCast3D
-var crosshair: ColorRect
+var crosshair: Control
 var inceleme_arayuzu: Control
 var kapat_butonu: Button
 var uv_slotu: Button
@@ -95,15 +114,28 @@ func _ready() -> void:
 	inceleme_noktasi.position = Vector3(0.0, 0.0, -0.35)
 	add_child(inceleme_noktasi)
 
-	# Inceleme sirasinda nesnenin tum yuzlerini aydinlatan dolgu isigi
+	# Inceleme sirasinda nesneyi hafif yukari ve sag yandan aydinlatan ana isik
 	inceleme_isigi = OmniLight3D.new()
-	inceleme_isigi.name = "IncelemeDolguIsigi"
-	inceleme_isigi.position = Vector3(0.18, 0.15, -0.10)
-	inceleme_isigi.light_color = Color(1.0, 0.96, 0.90)
-	inceleme_isigi.light_energy = 1.6
-	inceleme_isigi.omni_range = 1.5
+	inceleme_isigi.name = "IncelemeAnaIsigi"
+	inceleme_isigi.position = inceleme_ana_konum
+	inceleme_isigi.light_color = inceleme_ana_renk
+	inceleme_isigi.light_energy = inceleme_ana_enerji
+	inceleme_isigi.omni_range = inceleme_ana_menzil
 	inceleme_isigi.visible = false
 	add_child(inceleme_isigi)
+
+	# Ters taraftan golgeleri yumusatan cok zayif dolgu isigi
+	inceleme_dolgu_isigi = OmniLight3D.new()
+	inceleme_dolgu_isigi.name = "IncelemeDolguIsigi"
+	inceleme_dolgu_isigi.position = inceleme_dolgu_konum
+	inceleme_dolgu_isigi.light_color = inceleme_dolgu_renk
+	inceleme_dolgu_isigi.light_energy = inceleme_dolgu_enerji
+	inceleme_dolgu_isigi.omni_range = inceleme_dolgu_menzil
+	inceleme_dolgu_isigi.visible = false
+	add_child(inceleme_dolgu_isigi)
+
+	# Pencere modu dis cizgi ve hover shader kaynaklarini kodla olustur
+	shaderlari_hazirla()
 
 	# Kapatma butonuna tiklaninca inceleme modundan cik
 	if kapat_butonu != null and not kapat_butonu.pressed.is_connected(inceleme_bitir):
@@ -111,6 +143,54 @@ func _ready() -> void:
 
 	# Oyun basladiginda fare imlecini yakala
 	imlec_ayarla(true)
+
+
+func shaderlari_hazirla() -> void:
+	# Inverted hull dis cizgi shader'i (dunya olcegini telafi ederek esit kalinlik verir)
+	outline_shader = Shader.new()
+	outline_shader.code = """
+shader_type spatial;
+render_mode cull_front, unshaded, depth_draw_opaque;
+uniform float kalinlik = 0.0035;
+uniform vec4 cizgi_rengi : source_color = vec4(1.0, 0.86, 0.25, 1.0);
+void vertex() {
+	vec3 olcek = vec3(
+		length(MODEL_MATRIX[0].xyz),
+		length(MODEL_MATRIX[1].xyz),
+		length(MODEL_MATRIX[2].xyz)
+	);
+	VERTEX += NORMAL * (kalinlik / max(olcek, vec3(0.0001)));
+}
+void fragment() {
+	ALBEDO = cizgi_rengi.rgb;
+}
+"""
+
+	# Fare uzerindeyken acik sari hafif parlama dolgusu veren shader
+	hover_dolgu_shader = Shader.new()
+	hover_dolgu_shader.code = """
+shader_type spatial;
+render_mode cull_back, unshaded, blend_mix, depth_draw_never;
+uniform vec4 dolgu_rengi : source_color = vec4(1.0, 0.93, 0.55, 0.34);
+uniform float doluluk = 0.0;
+void fragment() {
+	if (doluluk <= 0.01) {
+		discard;
+	}
+	ALBEDO = dolgu_rengi.rgb;
+	ALPHA = dolgu_rengi.a * doluluk;
+}
+"""
+
+
+func inceleme_isik_orani_ayarla(oran: float) -> void:
+	# UV acilinca inceleme isiklarini orantisal olarak kis, kapaninca normale dondur
+	if inceleme_isigi != null:
+		inceleme_isigi.light_energy = inceleme_ana_enerji * oran
+		inceleme_isigi.light_color = inceleme_ana_renk
+	if inceleme_dolgu_isigi != null:
+		inceleme_dolgu_isigi.light_energy = inceleme_dolgu_enerji * oran
+		inceleme_dolgu_isigi.light_color = inceleme_dolgu_renk
 
 
 func baslangic_konumuna_yerlestir() -> void:
@@ -140,6 +220,8 @@ func kilitle(durum: bool) -> void:
 	if durum:
 		if crosshair != null:
 			crosshair.visible = false
+			if crosshair.has_method("durum_ayarla"):
+				crosshair.call("durum_ayarla", "")
 		imlec_ayarla(false)
 	else:
 		if crosshair != null:
@@ -156,6 +238,8 @@ func pencere_moduna_gec() -> void:
 		oyuncu_govdesi.velocity = Vector3.ZERO
 	if crosshair != null:
 		crosshair.visible = false
+		if crosshair.has_method("durum_ayarla"):
+			crosshair.call("durum_ayarla", "")
 	imlec_ayarla(false)
 
 	# Hedef sandalye konumunu ve acisini oku
@@ -196,11 +280,14 @@ func pencere_moduna_gec() -> void:
 	await gecis.finished
 	kamera_geciste = false
 	pencere_etkilesimi_acik = true
+	# Pencere moduna girince masa ustu esyalarinda sari outline goster
+	pencere_cizgilerini_ayarla(true)
 
 
 func pencere_modundan_cik() -> void:
-	# Vurguyu temizle ve geri donus gecisini baslat
+	# Vurguyu ve dis cizgileri temizle, geri donus gecisini baslat
 	vurguyu_temizle()
+	pencere_cizgilerini_ayarla(false)
 	pencere_etkilesimi_acik = false
 	kamera_geciste = true
 
@@ -223,23 +310,44 @@ func pencere_modundan_cik() -> void:
 	imlec_ayarla(true)
 
 
-func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
-	# Fare konumundan 3D dunyaya isin at ve "etkilesim" grubundaki nesneyi bul
-	var baslangic: Vector3 = project_ray_origin(fare_konumu)
-	var yon: Vector3 = project_ray_normal(fare_konumu)
+func tek_isin_nesne_bul(ekran_noktasi: Vector2) -> Node3D:
+	# Tek bir ekran noktasindan 3D dunyaya isin at ve uygun "etkilesim" nesnesini dondur
+	var baslangic: Vector3 = project_ray_origin(ekran_noktasi)
+	var yon: Vector3 = project_ray_normal(ekran_noktasi)
 	var sorgu: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(baslangic, baslangic + yon * 6.0)
 	sorgu.collision_mask = 3
 	var sonuc: Dictionary = get_world_3d().direct_space_state.intersect_ray(sorgu)
 	if sonuc.is_empty():
 		return null
-	var hedef = sonuc.get("collider")
+	var hedef: Object = sonuc.get("collider")
 	# Pencere modunda cekmece ve UV feneri tiklanamasin
 	if hedef is Node3D and hedef.is_in_group("etkilesim") and not hedef.is_in_group("cekmece") and not hedef.is_in_group("uv_feneri"):
-		return hedef
+		return hedef as Node3D
+	return null
+
+
+func fareyle_nesne_bul(fare_konumu: Vector2) -> Node3D:
+	# Once tam fare noktasini dene, iskalarsa kucuk piksel toleransiyla komsu noktalari kontrol et
+	var dogrudan: Node3D = tek_isin_nesne_bul(fare_konumu)
+	if dogrudan != null:
+		return dogrudan
+	var sapmalar: Array[Vector2] = [
+		Vector2(fare_tolerans_piksel, 0.0),
+		Vector2(-fare_tolerans_piksel, 0.0),
+		Vector2(0.0, fare_tolerans_piksel),
+		Vector2(0.0, -fare_tolerans_piksel),
+	]
+	for sapma in sapmalar:
+		var bulunan: Node3D = tek_isin_nesne_bul(fare_konumu + sapma)
+		if bulunan != null:
+			return bulunan
 	return null
 
 
 func meshleri_topla(dugum: Node, liste: Array[MeshInstance3D]) -> void:
+	# Dugum bossa hata vermeden cik
+	if dugum == null:
+		return
 	# Alt agactaki tum MeshInstance3D dugumlerini guvenli sekilde topla (.glb dahil)
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
@@ -248,23 +356,74 @@ func meshleri_topla(dugum: Node, liste: Array[MeshInstance3D]) -> void:
 		meshleri_topla(cocuk, liste)
 
 
+func pencere_cizgilerini_ayarla(acik: bool) -> void:
+	# Once mevcut tum dis cizgi overlay'lerini kaldir
+	for anahtar in pencere_overlay_kayitlari.keys():
+		var kayit: Dictionary = pencere_overlay_kayitlari[anahtar]
+		var mesh_listesi: Array = kayit.get("meshler", [])
+		for oge in mesh_listesi:
+			var mesh_dugumu: MeshInstance3D = oge as MeshInstance3D
+			if mesh_dugumu != null and is_instance_valid(mesh_dugumu):
+				mesh_dugumu.material_overlay = null
+	pencere_overlay_kayitlari.clear()
+
+	if not acik or outline_shader == null or hover_dolgu_shader == null:
+		return
+
+	# Sadece pencere modunda ve gorunur masa ustu esyalarina sari outline + hover dolgu overlay ekle
+	for oge in pencere_esyalari:
+		var nesne: Node3D = oge as Node3D
+		if nesne == null or not is_instance_valid(nesne) or not nesne.visible:
+			continue
+		var mesh_listesi: Array[MeshInstance3D] = []
+		meshleri_topla(nesne, mesh_listesi)
+		if mesh_listesi.is_empty():
+			continue
+
+		var outline_malzeme: ShaderMaterial = ShaderMaterial.new()
+		outline_malzeme.shader = outline_shader
+		outline_malzeme.set_shader_parameter("kalinlik", outline_kalinlik)
+		outline_malzeme.set_shader_parameter("cizgi_rengi", outline_rengi)
+
+		var dolgu_malzeme: ShaderMaterial = ShaderMaterial.new()
+		dolgu_malzeme.shader = hover_dolgu_shader
+		dolgu_malzeme.set_shader_parameter("dolgu_rengi", hover_dolgu_rengi)
+		dolgu_malzeme.set_shader_parameter("doluluk", 0.0)
+		outline_malzeme.next_pass = dolgu_malzeme
+
+		for mesh_dugumu in mesh_listesi:
+			mesh_dugumu.material_overlay = outline_malzeme
+
+		pencere_overlay_kayitlari[nesne.get_instance_id()] = {
+			"outline": outline_malzeme,
+			"dolgu": dolgu_malzeme,
+			"meshler": mesh_listesi,
+		}
+
+
 func vurguyu_temizle() -> void:
-	# Vurgulanan nesnenin malzemelerini (override veya yuzey kopyasi) eski haline dondur
-	for kayit in eski_emisyonlar:
-		var tur: String = str(kayit.get("tur", ""))
-		if tur == "override":
-			var malzeme: BaseMaterial3D = kayit.get("malzeme") as BaseMaterial3D
-			if malzeme != null:
-				malzeme.emission_enabled = bool(kayit.get("acik", false))
-				malzeme.emission = kayit.get("renk", Color.BLACK)
-				malzeme.emission_energy_multiplier = float(kayit.get("enerji", 1.0))
-		elif tur == "yuzey":
-			var mesh_dugumu: MeshInstance3D = kayit.get("mesh") as MeshInstance3D
-			var yuzey_indeks: int = int(kayit.get("yuzey", 0))
-			var eski_malzeme: Material = kayit.get("eski_malzeme") as Material
-			if mesh_dugumu != null:
-				mesh_dugumu.set_surface_override_material(yuzey_indeks, eski_malzeme)
-	eski_emisyonlar.clear()
+	# Kalici dis cizgisi olan esyalarda sadece hover dolgusunu ve kalinligi normale dondur
+	if vurgulu_nesne != null and is_instance_valid(vurgulu_nesne):
+		var kimlik: int = vurgulu_nesne.get_instance_id()
+		if pencere_overlay_kayitlari.has(kimlik):
+			var kayit: Dictionary = pencere_overlay_kayitlari[kimlik]
+			var outline_malzeme: ShaderMaterial = kayit.get("outline") as ShaderMaterial
+			var dolgu_malzeme: ShaderMaterial = kayit.get("dolgu") as ShaderMaterial
+			if outline_malzeme != null:
+				outline_malzeme.set_shader_parameter("kalinlik", outline_kalinlik)
+			if dolgu_malzeme != null:
+				dolgu_malzeme.set_shader_parameter("doluluk", 0.0)
+
+	# Dis cizgisiz nesnelere eklenen gecici hover overlay'lerini temizle
+	for kayit_oge in gecici_hover_kayitlari:
+		if not (kayit_oge is Dictionary):
+			continue
+		var kayit_sozluk: Dictionary = kayit_oge as Dictionary
+		var mesh_dugumu: MeshInstance3D = kayit_sozluk.get("mesh") as MeshInstance3D
+		var eski_overlay: Material = kayit_sozluk.get("eski_overlay") as Material
+		if mesh_dugumu != null and is_instance_valid(mesh_dugumu):
+			mesh_dugumu.material_overlay = eski_overlay
+	gecici_hover_kayitlari.clear()
 	vurgulu_nesne = null
 
 
@@ -275,51 +434,50 @@ func vurgu_guncelle(nesne: Node3D) -> void:
 	vurguyu_temizle()
 	if nesne == null:
 		return
-	# Yeni nesnenin tum alt mesh malzemelerine orijinal dokuyu koruyan hafif vurgu uygula
 	vurgulu_nesne = nesne
+
+	# Pencere esyasindaysa mevcut shader overlay uzerinde sari dolguyu ac ve cizgiyi hafif kalinlastir
+	var kimlik: int = nesne.get_instance_id()
+	if pencere_overlay_kayitlari.has(kimlik):
+		var kayit: Dictionary = pencere_overlay_kayitlari[kimlik]
+		var outline_malzeme: ShaderMaterial = kayit.get("outline") as ShaderMaterial
+		var dolgu_malzeme: ShaderMaterial = kayit.get("dolgu") as ShaderMaterial
+		if outline_malzeme != null:
+			outline_malzeme.set_shader_parameter("kalinlik", outline_hover_kalinlik)
+		if dolgu_malzeme != null:
+			dolgu_malzeme.set_shader_parameter("doluluk", 1.0)
+		return
+
+	# Diger etkilesimli nesneler (orn. Telefon/Salter) icin gecici hafif sari parlama dolgusu uygula
+	if hover_dolgu_shader == null:
+		return
 	var mesh_listesi: Array[MeshInstance3D] = []
 	meshleri_topla(nesne, mesh_listesi)
+	var gecici_malzeme: ShaderMaterial = ShaderMaterial.new()
+	gecici_malzeme.shader = hover_dolgu_shader
+	gecici_malzeme.set_shader_parameter("dolgu_rengi", hover_dolgu_rengi)
+	gecici_malzeme.set_shader_parameter("doluluk", 0.85)
 	for mesh_dugumu in mesh_listesi:
-		if mesh_dugumu.material_override is BaseMaterial3D:
-			var malzeme: BaseMaterial3D = mesh_dugumu.material_override as BaseMaterial3D
-			eski_emisyonlar.append({
-				"tur": "override",
-				"malzeme": malzeme,
-				"acik": malzeme.emission_enabled,
-				"renk": malzeme.emission,
-				"enerji": malzeme.emission_energy_multiplier,
-			})
-			malzeme.emission_enabled = true
-			malzeme.emission = Color(0.32, 0.26, 0.14)
-		elif mesh_dugumu.mesh != null:
-			for i in range(mesh_dugumu.mesh.get_surface_count()):
-				var mevcut_malzeme: Material = mesh_dugumu.get_active_material(i)
-				if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
-					var eski_yuzey: Material = mesh_dugumu.get_surface_override_material(i)
-					var kopya_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
-					if kopya_malzeme != null:
-						kopya_malzeme.emission_enabled = true
-						kopya_malzeme.emission = Color(0.28, 0.23, 0.14)
-						kopya_malzeme.emission_energy_multiplier = 0.28
-						# Doku varsa emisyonu dokudan carp ki orijinal doku bozulmasin
-						if kopya_malzeme.albedo_texture != null:
-							kopya_malzeme.emission_texture = kopya_malzeme.albedo_texture
-							kopya_malzeme.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-						eski_emisyonlar.append({
-							"tur": "yuzey",
-							"mesh": mesh_dugumu,
-							"yuzey": i,
-							"eski_malzeme": eski_yuzey,
-						})
-						mesh_dugumu.set_surface_override_material(i, kopya_malzeme)
+		gecici_hover_kayitlari.append({
+			"mesh": mesh_dugumu,
+			"eski_overlay": mesh_dugumu.material_overlay,
+		})
+		mesh_dugumu.material_overlay = gecici_malzeme
 
 
 func inceleme_baslat(nesne: Node3D) -> void:
-	# Incelemeye girmeden once fare vurgusunu temizle
+	# Nesne veya ebeveyni bossa incelemeye girme
+	if nesne == null:
+		return
+	var kaynak_ebeveyn: Node = nesne.get_parent()
+	if kaynak_ebeveyn == null:
+		return
+	# Incelemeye girmeden once fare vurgusunu ve pencere dis cizgilerini kapat
 	vurguyu_temizle()
+	pencere_cizgilerini_ayarla(false)
 	# Nesnenin eski yerini ve ebeveynini sakla
 	incelenen_nesne = nesne
-	eski_ebeveyn = nesne.get_parent()
+	eski_ebeveyn = kaynak_ebeveyn
 	eski_donusum = nesne.transform
 
 	# Nesneyi kameranin onundeki inceleme noktasina tasi
@@ -328,14 +486,18 @@ func inceleme_baslat(nesne: Node3D) -> void:
 	nesne.position = Vector3.ZERO
 	nesne.rotation = Vector3.ZERO
 
-	# Inceleme modunu, dolgu isigini ve inceleme arayuzunu ac, crosshair'i gizle
+	# Inceleme modunu, iki zayif isigi ve inceleme arayuzunu ac, crosshair'i gizle
 	inceleme_modu = true
 	surukleniyor = false
 	inceleme_isigi.visible = true
+	if inceleme_dolgu_isigi != null:
+		inceleme_dolgu_isigi.visible = true
 	if inceleme_arayuzu != null:
 		inceleme_arayuzu.visible = true
 	if crosshair != null:
 		crosshair.visible = false
+		if crosshair.has_method("durum_ayarla"):
+			crosshair.call("durum_ayarla", "")
 	imlec_ayarla(false)
 	# Inceleme modunun basladigini bildir
 	inceleme_basladi.emit()
@@ -348,20 +510,24 @@ func inceleme_bitir() -> void:
 		eski_ebeveyn.add_child(incelenen_nesne)
 		incelenen_nesne.transform = eski_donusum
 
-	# Inceleme degiskenlerini sifirla, dolgu isigini ve inceleme arayuzunu kapat
+	# Inceleme degiskenlerini sifirla, isiklari ve inceleme arayuzunu kapat
 	incelenen_nesne = null
 	eski_ebeveyn = null
 	inceleme_modu = false
 	surukleniyor = false
 	inceleme_isigi.visible = false
+	if inceleme_dolgu_isigi != null:
+		inceleme_dolgu_isigi.visible = false
 	if inceleme_arayuzu != null:
 		inceleme_arayuzu.visible = false
 
-	# Pencere modundaysak X ile cikinca pencere moduna don, degilse serbest bakinmaya don
+	# Pencere modundaysak X ile cikinca pencere moduna don ve dis cizgileri tekrar ac
 	if pencere_modu:
 		if crosshair != null:
 			crosshair.visible = false
 		imlec_ayarla(false)
+		if pencere_etkilesimi_acik:
+			pencere_cizgilerini_ayarla(true)
 	else:
 		if crosshair != null:
 			crosshair.visible = true
@@ -488,13 +654,18 @@ func _physics_process(_delta: float) -> void:
 	if crosshair == null or isin == null:
 		return
 
-	# Isin bir nesneye carpiyor mu kontrol et
+	# Isin bir nesneye carpiyor mu kontrol et ve hedef grubuna gore crosshair ikonunu guncelle
+	var hedef_turu: String = ""
 	if isin.is_colliding():
 		var hedef: Object = isin.get_collider()
-		# Carpan nesne "etkilesim" grubundaysa crosshair rengini degistir
 		if hedef != null and hedef.is_in_group("etkilesim"):
-			crosshair.color = etkilesim_renk
-		else:
-			crosshair.color = normal_renk
-	else:
-		crosshair.color = normal_renk
+			if hedef.is_in_group("telefon"):
+				hedef_turu = "telefon"
+			elif hedef.is_in_group("cekmece"):
+				hedef_turu = "cekmece"
+			elif hedef.is_in_group("salter"):
+				hedef_turu = "salter"
+			else:
+				hedef_turu = "esya"
+	if crosshair.has_method("durum_ayarla"):
+		crosshair.call("durum_ayarla", hedef_turu)

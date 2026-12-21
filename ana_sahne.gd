@@ -1,5 +1,8 @@
 extends Node3D
 
+# Yuvarlak crosshair ve _draw() ikon scriptini yukle
+const NisanGosterge = preload("res://nisan_gosterge.gd")
+
 # Ses seviyeleri (dB cinsinden)
 const yagmur_ses: float = -6.0
 const muzik_ses: float = -27.0
@@ -27,12 +30,13 @@ const METINLER: Dictionary = {
 	"polis_sonuc": "Polis broşu müzeye teslim etti. Küçük bir ödül aldın.",
 	"karaborsa_sonuc": "Karaborsa alıcısı broşu aldı. Büyük bir kazanç, ama risk büyük.",
 	"salter_erken": "Daha işim bitmedi.",
+	"bakiye_etiket": "Bakiye: ",
 	"vardiya_baslik": "Vardiya Sonu",
-	"ozet_baslangic": "Başlangıç borcu: ",
+	"ozet_baslangic": "Başlangıç bakiyesi: ",
 	"ozet_tazminat": "Yanlış teslim tazminatı: ",
 	"ozet_odul": "Ödül: ",
-	"ozet_gider": "Vardiya gideri: +300",
-	"ozet_kalan": "Kalan borç: ",
+	"ozet_gider": "Vardiya gideri: -300",
+	"ozet_kalan": "Güncel bakiye: ",
 	"devam_butonu": "Devam",
 	"gazete_baslik": "SABAH GAZETESİ",
 	"gazete_polis_manset": "MÜZENİN KAYIP BROŞU BULUNDU",
@@ -44,12 +48,15 @@ const METINLER: Dictionary = {
 	"ihbarname_baslik": "BORÇ İHBARNAMESİ",
 	"ihbarname_govde": "Gar Kayıp Eşya Bürosu'nun devri nedeniyle doğan 12.000 TL borcun ödenmesi gerekmektedir. Ödeme yapılmazsa büro kapatılacaktır.",
 	"ihbarname_alt": "— Banka",
+	"ihbarname_atla": "Atla",
 }
 
 # Oyun durum degiskenleri
 var oyun_basladi: bool = false
-var baslangic_borcu: int = 12000
-var borc: int = 12000
+var ihbarname_atlandi: bool = false
+var ihbarname_animasyonu: Tween
+var baslangic_bakiyesi: int = -12000
+var bakiye: int = -12000
 var tazminat_toplami: int = 0
 var ziyaretci_aktif: bool = false
 var ilk_inceleme_yapildi: bool = false
@@ -84,6 +91,7 @@ var telefon_titresim_zamani: float = 0.0
 @onready var oyuncu_dugumu: CharacterBody3D = $Oyuncu
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
+@onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
 @onready var bros_dugumu: StaticBody3D = $Bros
@@ -129,7 +137,7 @@ func _ready() -> void:
 	ziyaretci_kur()
 	var arayuz := arayuz_kur()
 	kamera_kur(arayuz)
-	borc_ekranini_guncelle()
+	bakiye_ekranini_guncelle()
 
 	# "Yeniden Basla" ile gelindiyse ana ekran ve ihbarnameyi atla, dogrudan oyuna gir
 	if get_tree().root.has_meta("ana_ekrani_atla") and get_tree().root.get_meta("ana_ekrani_atla"):
@@ -179,6 +187,9 @@ func sahne_nesnelerini_hazirla() -> void:
 
 
 func ust_lamba_ayarla(dugum: Node) -> void:
+	# Dugum bossa hata vermeden cik
+	if dugum == null:
+		return
 	# Tum ust lamba mesh'lerinde golgeyi kapat, sadece ampulde sicak emission ac
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
@@ -215,6 +226,9 @@ func _process(delta: float) -> void:
 
 
 func masa_malzemesini_ayarla(dugum: Node) -> void:
+	# Dugum bossa hata vermeden cik
+	if dugum == null:
+		return
 	# Masa modeli kendi dokusunu ve rengini korusun, sadece roughness 0.7 olsun
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
@@ -252,6 +266,9 @@ func cekmece_parcalarini_bagla() -> void:
 
 
 func lamba_malzemesini_ayarla(dugum: Node) -> void:
+	# Dugum bossa hata vermeden cik
+	if dugum == null:
+		return
 	# Lamba kendi dokusunu (albedo) korusun, isigin onunu kesmesin ve hafif sicak parlasin
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
@@ -463,19 +480,18 @@ func arayuz_kur() -> Dictionary:
 	katman.name = "ArayuzKatmani"
 	add_child(katman)
 
-	# Kucuk kare crosshair (ekran merkezine sabit)
-	var nisan := ColorRect.new()
+	# Yuvarlak _draw() crosshair (ekran merkezine sabit, nesneye gore ikon degistirir)
+	var nisan: Control = NisanGosterge.new()
 	nisan.name = "Crosshair"
 	nisan.anchor_left = 0.5
 	nisan.anchor_top = 0.5
 	nisan.anchor_right = 0.5
 	nisan.anchor_bottom = 0.5
-	nisan.offset_left = -4.0
-	nisan.offset_top = -4.0
-	nisan.offset_right = 4.0
-	nisan.offset_bottom = 4.0
+	nisan.offset_left = -32.0
+	nisan.offset_top = -32.0
+	nisan.offset_right = 32.0
+	nisan.offset_bottom = 32.0
 	nisan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nisan.color = Color(1.0, 1.0, 1.0, 0.85)
 	katman.add_child(nisan)
 
 	# Sadece inceleme modunda gorunecek tam ekran arayuz kapsayicisi
@@ -606,10 +622,10 @@ func arayuz_kur() -> Dictionary:
 	borc_paneli.add_theme_stylebox_override("panel", panel_stili_olustur(14.0, 8.0))
 	katman.add_child(borc_paneli)
 
-	# Borc miktari yazisi
+	# Bakiye miktari yazisi
 	borc_yazisi = Label.new()
 	borc_yazisi.name = "BorcYazisi"
-	borc_yazisi.text = "Borç: 12.000"
+	borc_yazisi.text = METINLER["bakiye_etiket"] + borc_bicimlendir(bakiye)
 	borc_yazisi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	borc_yazisi.add_theme_color_override("font_color", Color(1.0, 0.96, 0.88, 1.0))
 	borc_yazisi.add_theme_font_size_override("font_size", 18)
@@ -1063,6 +1079,27 @@ func arayuz_kur() -> Dictionary:
 	ihbarname_alt.add_theme_font_size_override("font_size", 16)
 	ihbarname_kutu.add_child(ihbarname_alt)
 
+	# Ihbarname ekraninin sag alt kosesinde "Atla" butonu (koyu yari saydam)
+	var atla_butonu: Button = Button.new()
+	atla_butonu.name = "AtlaButonu"
+	atla_butonu.text = METINLER["ihbarname_atla"]
+	atla_butonu.focus_mode = Control.FOCUS_NONE
+	atla_butonu.anchor_left = 1.0
+	atla_butonu.anchor_top = 1.0
+	atla_butonu.anchor_right = 1.0
+	atla_butonu.anchor_bottom = 1.0
+	atla_butonu.offset_left = -140.0
+	atla_butonu.offset_top = -64.0
+	atla_butonu.offset_right = -24.0
+	atla_butonu.offset_bottom = -20.0
+	atla_butonu.add_theme_stylebox_override("normal", buton_stili_olustur(Color(0.14, 0.15, 0.19, 0.86)))
+	atla_butonu.add_theme_stylebox_override("hover", buton_stili_olustur(Color(0.24, 0.26, 0.32, 0.95)))
+	atla_butonu.add_theme_stylebox_override("pressed", buton_stili_olustur(Color(0.10, 0.11, 0.14, 0.98)))
+	atla_butonu.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	atla_butonu.add_theme_font_size_override("font_size", 16)
+	atla_butonu.pressed.connect(ihbarnameyi_atla)
+	acilis_arka_plan.add_child(atla_butonu)
+
 	return {
 		"crosshair": nisan,
 		"inceleme_arayuzu": inceleme_paneli,
@@ -1082,6 +1119,8 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	kamera_dugumu.kapat_butonu = arayuz["kapat_butonu"]
 	kamera_dugumu.uv_slotu = arayuz["uv_slotu"]
 	kamera_dugumu.diyalog_paneli = diyalog_paneli
+	# Pencere modunda sari outline gosterilecek masa ustu esyalarini bildir
+	kamera_dugumu.pencere_esyalari = [etkilesim_kubu, bros_dugumu]
 
 	# Kapatma butonu _ready sirasinda henuz atanmadigi icin burada bagla
 	var kapat_butonu: Button = arayuz["kapat_butonu"]
@@ -1128,16 +1167,16 @@ func borc_bicimlendir(tutar: int) -> String:
 	return sonuc
 
 
-func borc_ekranini_guncelle() -> void:
-	# Sol ustteki borc etiketini guncelle
+func bakiye_ekranini_guncelle() -> void:
+	# Sol ustteki bakiye etiketini guncelle (ornegin "Bakiye: -12.000")
 	if borc_yazisi != null:
-		borc_yazisi.text = "Borç: " + borc_bicimlendir(borc)
+		borc_yazisi.text = METINLER["bakiye_etiket"] + borc_bicimlendir(bakiye)
 
 
-func borc_degistir(fark: int) -> void:
-	# Borc degiskenini guncelle ve ekrani yenile
-	borc += fark
-	borc_ekranini_guncelle()
+func bakiye_degistir(fark: int) -> void:
+	# Bakiye degiskenini guncelle ve ekrani yenile (odul pozitif, tazminat/gider negatif)
+	bakiye += fark
+	bakiye_ekranini_guncelle()
 
 
 func inceleme_baslayinca() -> void:
@@ -1184,9 +1223,8 @@ func uv_ayarla(acik: bool) -> void:
 		uv_slotu.add_theme_stylebox_override("pressed", stil)
 	if uv_halkasi != null:
 		uv_halkasi.visible = acik
-	if kamera_dugumu != null and kamera_dugumu.inceleme_isigi != null:
-		kamera_dugumu.inceleme_isigi.light_energy = dolgu_isik_normal * dolgu_isik_uv_orani if acik else dolgu_isik_normal
-		kamera_dugumu.inceleme_isigi.light_color = Color(1.0, 0.96, 0.90)
+	if kamera_dugumu != null and kamera_dugumu.has_method("inceleme_isik_orani_ayarla"):
+		kamera_dugumu.call("inceleme_isik_orani_ayarla", dolgu_isik_uv_orani if acik else 1.0)
 	if not acik:
 		if uv_isigi != null:
 			uv_isigi.visible = false
@@ -1284,12 +1322,12 @@ func telefon_karari_ver(secim: String) -> void:
 	bros_dugumu.visible = false
 	bros_carpismasi.disabled = true
 
-	# Secime gore borcu azalt ve sonuc mesajini ayarla
+	# Secime gore bakiyeyi artir (borc azalir) ve sonuc mesajini ayarla
 	if secim == "polis":
-		borc_degistir(-1500)
+		bakiye_degistir(1500)
 		telefon_sonuc_yazisi.text = METINLER["polis_sonuc"]
 	else:
-		borc_degistir(-6000)
+		bakiye_degistir(6000)
 		telefon_sonuc_yazisi.text = METINLER["karaborsa_sonuc"]
 
 	# Butonlari gizle, sonuc mesajini 3 saniye goster
@@ -1334,8 +1372,8 @@ func salter_tiklaninca() -> void:
 	karartma_anim.tween_property(karartma_perdesi, "color:a", 1.0, 1.0)
 	await karartma_anim.finished
 
-	# Vardiya giderini (+300) borca ekle ve ozet ekranini ac
-	borc_degistir(300)
+	# Vardiya giderini (-300) bakiyeye yansit ve ozet ekranini ac
+	bakiye_degistir(-300)
 	vardiya_ozeti_goster()
 
 
@@ -1377,14 +1415,15 @@ func uv_feneri_tiklaninca() -> void:
 
 
 func vardiya_ozeti_goster() -> void:
-	# Ozet satirlarini hazirla ve paneli goster
+	# Ozet satirlarini hazirla ve paneli goster (bakiye terminolojisiyle tutarli)
 	var odul: int = 1500 if karar == "polis" else 6000
+	var tazminat_metni: String = "-" + borc_bicimlendir(tazminat_toplami) if tazminat_toplami > 0 else "0"
 	var satirlar: Array[String] = [
-		METINLER["ozet_baslangic"] + borc_bicimlendir(baslangic_borcu),
-		METINLER["ozet_tazminat"] + borc_bicimlendir(tazminat_toplami),
-		METINLER["ozet_odul"] + borc_bicimlendir(odul),
+		METINLER["ozet_baslangic"] + borc_bicimlendir(baslangic_bakiyesi),
+		METINLER["ozet_tazminat"] + tazminat_metni,
+		METINLER["ozet_odul"] + "+" + borc_bicimlendir(odul),
 		METINLER["ozet_gider"],
-		METINLER["ozet_kalan"] + borc_bicimlendir(borc),
+		METINLER["ozet_kalan"] + borc_bicimlendir(bakiye),
 	]
 	ozet_metni.text = "\n".join(satirlar)
 	vardiya_ozeti_paneli.visible = true
@@ -1404,34 +1443,54 @@ func gazeteyi_goster() -> void:
 
 func acilis_ekranini_baslat() -> void:
 	# Ana ekrani gizle ve siyah acilis ekraninda ihbarnameyi goster
+	ihbarname_atlandi = false
 	ana_ekran.visible = false
 	acilis_arka_plan.visible = true
 	ihbarname_paneli.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
 	# 1 saniyede belirsin
-	var acilis_anim := create_tween()
-	acilis_anim.tween_property(ihbarname_paneli, "modulate:a", 1.0, 1.0)
-	await acilis_anim.finished
+	ihbarname_animasyonu = create_tween()
+	ihbarname_animasyonu.tween_property(ihbarname_paneli, "modulate:a", 1.0, 1.0)
+	await ihbarname_animasyonu.finished
+	if ihbarname_atlandi or oyun_basladi:
+		return
 
 	# 4 saniye ekranda kalsin
 	await get_tree().create_timer(4.0).timeout
+	if ihbarname_atlandi or oyun_basladi:
+		return
 
 	# 1 saniyede siyaha solsun
-	var kapanis_anim := create_tween()
-	kapanis_anim.tween_property(ihbarname_paneli, "modulate:a", 0.0, 1.0)
-	await kapanis_anim.finished
+	ihbarname_animasyonu = create_tween()
+	ihbarname_animasyonu.tween_property(ihbarname_paneli, "modulate:a", 0.0, 1.0)
+	await ihbarname_animasyonu.finished
+	if ihbarname_atlandi or oyun_basladi:
+		return
 
 	# Acilis ekranini kapat ve oyunu baslat
 	acilis_arka_plan.visible = false
 	oyunu_baslat()
 
 
+func ihbarnameyi_atla() -> void:
+	# Atla butonuna basildiginda ihbarnameyi hemen kapat ve oyunu normal sekilde baslat
+	if ihbarname_atlandi or oyun_basladi:
+		return
+	ihbarname_atlandi = true
+	if ihbarname_animasyonu != null and ihbarname_animasyonu.is_valid():
+		ihbarname_animasyonu.kill()
+	acilis_arka_plan.visible = false
+	oyunu_baslat()
+
+
 func oyunu_baslat() -> void:
-	# Oyunu aktif hale getir, borc sayacini ve gorevli notunu goster, imleci yakala
+	# Oyunu aktif hale getir, bakiye sayacini ve gorevli notunu goster, imleci yakala
+	if oyun_basladi:
+		return
 	oyun_basladi = true
 	if borc_paneli != null:
 		borc_paneli.visible = true
-	borc_ekranini_guncelle()
+	bakiye_ekranini_guncelle()
 	if kamera_dugumu != null:
 		kamera_dugumu.kilitle(false)
 	ust_not_goster(METINLER["gorevli_notu"], 5.0)
@@ -1470,12 +1529,12 @@ func ziyaretciyi_sorgula() -> void:
 
 
 func esyayi_ver() -> void:
-	# Esyayi Ver butonu: yanlis teslim, tazminat ve borc 500 artar
+	# Esyayi Ver butonu: yanlis teslim, tazminat 500 ve bakiye 500 azalir
 	if not ziyaretci_aktif or karar_verildi:
 		return
 	karar_verildi = true
 	tazminat_toplami += 500
-	borc_degistir(500)
+	bakiye_degistir(-500)
 	sonuc_goster(METINLER["yanlis_teslim"])
 
 
@@ -1488,10 +1547,12 @@ func ziyaretciyi_reddet() -> void:
 
 
 func sonuc_goster(mesaj: String) -> void:
-	# Karar mesajini gosterirken sahne tiklamalarini ve vurguyu kapat
+	# Karar mesajini gosterirken sahne tiklamalarini, vurguyu ve dis cizgileri kapat
 	if kamera_dugumu != null:
 		kamera_dugumu.pencere_etkilesimi_acik = false
 		kamera_dugumu.vurguyu_temizle()
+		if kamera_dugumu.has_method("pencere_cizgilerini_ayarla"):
+			kamera_dugumu.call("pencere_cizgilerini_ayarla", false)
 	konusan_adi.text = METINLER["sonuc_baslik"]
 	diyalog_metni.text = mesaj
 	diyalog_buton_kutusu.visible = false
