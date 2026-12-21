@@ -152,8 +152,8 @@ func sahne_nesnelerini_hazirla() -> void:
 	# Telefonun .tscn icindeki baslangic X konumunu titresim icin sakla
 	telefon_baslangic_x = telefon_dugumu.position.x
 
-	# Tavan lambasi TavanDolguIsigi'ni kesmesin diye golge atmayi kapat
-	golgeyi_kapat(ust_lamba_dugumu)
+	# Tavan lambasinda golgeyi kapat ve sadece ampul mesh'ine sicak emission ver
+	ust_lamba_ayarla(ust_lamba_dugumu)
 
 	# Masa modelinin dokusunu koruyup roughness degerini ayarla (cekmeceden once)
 	masa_malzemesini_ayarla(masa_dugumu)
@@ -178,13 +178,24 @@ func sahne_nesnelerini_hazirla() -> void:
 	lamba_malzemesini_ayarla(lamba_modeli)
 
 
-func golgeyi_kapat(dugum: Node) -> void:
-	# Verilen dugumun altindaki tum mesh'lerde golge atmayi kapat
+func ust_lamba_ayarla(dugum: Node) -> void:
+	# Tum ust lamba mesh'lerinde golgeyi kapat, sadece ampulde sicak emission ac
 	for cocuk in dugum.get_children():
 		if cocuk is MeshInstance3D:
 			var mesh_dugumu: MeshInstance3D = cocuk as MeshInstance3D
 			mesh_dugumu.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		golgeyi_kapat(cocuk)
+			# Sadece ampul parcasini (LightBulb) parlat, dis metal cerceveye dokunma
+			if mesh_dugumu.name.contains("LightBulb") and mesh_dugumu.mesh != null:
+				for i in range(mesh_dugumu.mesh.get_surface_count()):
+					var mevcut_malzeme: Material = mesh_dugumu.get_active_material(i)
+					if mevcut_malzeme != null and mevcut_malzeme is BaseMaterial3D:
+						var yeni_malzeme: BaseMaterial3D = mevcut_malzeme.duplicate() as BaseMaterial3D
+						if yeni_malzeme != null:
+							yeni_malzeme.emission_enabled = true
+							yeni_malzeme.emission = Color(1.0, 0.88, 0.65)
+							yeni_malzeme.emission_energy_multiplier = 2.6
+							mesh_dugumu.set_surface_override_material(i, yeni_malzeme)
+		ust_lamba_ayarla(cocuk)
 
 
 func _process(delta: float) -> void:
