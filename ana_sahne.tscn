@@ -238,11 +238,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
 mesh = SubResource("BoxMesh_tavan")
 
 [node name="ArkaDuvar" type="MeshInstance3D" parent="Oda" unique_id=1490639375]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.55571973)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.7)
 mesh = SubResource("BoxMesh_arka_duvar")
 
 [node name="SolDuvar" type="MeshInstance3D" parent="Oda" unique_id=686210590]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4990387, 1.5, -0.00333035)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.5, 0)
 mesh = SubResource("BoxMesh_sol_duvar")
 
 [node name="SagDuvar" type="MeshInstance3D" parent="Oda" unique_id=630949164]
@@ -286,9 +286,9 @@ spot_range = 10.0
 spot_angle = 50.0
 
 [node name="OdaYansimaProbu" type="ReflectionProbe" parent="Oda" unique_id=1900008001]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -0.75)
 intensity = 0.8
-size = Vector3(5.6, 3.6, 5.2)
+size = Vector3(5.4, 3.4, 3.2)
 interior = true
 
 [node name="PencereCercevesi" type="Node3D" parent="Oda" unique_id=1900005001]
@@ -350,7 +350,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.05, 0)
 shape = SubResource("BoxShape3D_zemin_tavan")
 
 [node name="ArkaDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001004]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0.7)
 shape = SubResource("BoxShape3D_duvar_on_arka")
 
 [node name="OnDuvarCarpisma" type="CollisionShape3D" parent="Oda/OdaCarpisma" unique_id=1900001005]
@@ -540,7 +540,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, 0)
 transform = Transform3D(0.26428095, 0, 0.4244474, 0, 0.5, 0, -0.4244474, 0, 0.26428095, 0.3793309, 0.915, -1.8013897)
 
 [node name="MantarPano" parent="Dekor" unique_id=1900003005 instance=ExtResource("10_pano")]
-transform = Transform3D(-5.8136146e-10, 0, -0.0133, 0, 0.0133, 0, 0.0133, 0, -5.8136146e-10, -1.6722319, 1.261, -2.1128435)
+transform = Transform3D(0, 0, -0.012, 0, 0.012, 0, 0.012, 0, 0, -1.735, 1.25, -2.092)
 
 [node name="Askilik" parent="Dekor" unique_id=1900003006 instance=ExtResource("11_askilik")]
 transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.6778698, 1.68, -2.1286275)
@@ -549,18 +549,18 @@ transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.6778698, 1.68, -2.128
 transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 5.056361, -0.3)
 
 [node name="SolRaf" type="StaticBody3D" parent="Dekor" unique_id=1900007001]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.279, 0, -0.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.279, 0, -1.15)
 collision_mask = 0
 
 [node name="SolRafModeli" parent="Dekor/SolRaf" unique_id=1900007002 instance=ExtResource("21_dolap")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.25090003, 0.17626977, 16.155354)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2509, 0, 16.9573)
 
 [node name="SolRafCarpisma" type="CollisionShape3D" parent="Dekor/SolRaf" unique_id=1900007003]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.955, 0)
 shape = SubResource("BoxShape3D_sol_raf")
 
 [node name="AskidaTrenckot" type="Node3D" parent="Dekor" unique_id=1900007010]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.16, 1.775, -1.93)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.16, 1.775, -2.042)
 
 [node name="TrenckotModeli" parent="Dekor/AskidaTrenckot" unique_id=1900007011 instance=ExtResource("22_trenckot")]
-transform = Transform3D(0.41, 0, 0, 0, 0.41, 0, 0, 0, 0.41, -0.06457853, -0.623, 0.026000023)
+transform = Transform3D(0.41, 0, 0, 0, 0.401041, 0.085244, 0, -0.085244, 0.401041, -0.0085, -0.6162, 0.107)

@@ -48,7 +48,7 @@ const tren_gecis_suresi: float = 4.6
 # Tum diyalog ve bilgi metinleri (ekip arkadasi sadece burayi duzenleyebilir)
 const METINLER: Dictionary = {
 	"gorevli_notu": "Görevli: Bunu 2. peronda buldum.",
-	"ziyaretci_adi": "Trençkotlu Adam",
+	"ziyaretci_adi": "Takım Elbiseli Adam",
 	"ziyaretci_ilk_soz": "Dün gece 3. peronda düşürdüm... Saatin arkası düz olmalı.",
 	"ziyaretci_ikinci_soz": "Arkasında hiçbir şey yok, sadece düz bir kapak. Yemin ederim benim.",
 	"buton_sorgula": "Sorgula",
@@ -84,6 +84,7 @@ const METINLER: Dictionary = {
 	"yeniden_basla": "Yeniden Başla",
 	"buton_hikaye": "Hikâye",
 	"buton_sonsuz": "Sonsuz Mod",
+	"buton_sonsuz_not": "Geliştirme aşamasında",
 	"ihbarname_kurum": "GAR KREDİ VE İPOTEK BANKASI",
 	"ihbarname_baslik": "BORÇ İHBARNAMESİ",
 	"ihbarname_govde": "Gar Kayıp Eşya Bürosu'nun devri nedeniyle doğan 12.000 TL borcun ödenmesi gerekmektedir. Ödeme yapılmazsa büro kapatılacaktır.",
@@ -132,6 +133,8 @@ const uv_piksel_yaricap: float = 160.0
 const uv_belirme_suresi: float = 0.35
 const uv_solma_suresi: float = 0.25
 const uv_arka_yuz_esik: float = 0.2
+const el_fener_acik_konum: Vector3 = Vector3(0.16, -0.115, -0.22)
+const el_fener_gizli_konum: Vector3 = Vector3(0.24, -0.26, -0.18)
 
 # Telefon titresim ayarlari (muhur gorulunce sag-sol titresir)
 const telefon_titresim_genlik: float = 0.006
@@ -208,6 +211,8 @@ var tren_sayaci: float = tren_ilk_gecis_suresi
 var tren_geciyor: bool = false
 var tren_gecis_zamani: float = 0.0
 var uv_isigi: OmniLight3D
+var el_uv_feneri: Node3D = null
+var el_fener_tween: Tween = null
 var uv_slotu: Button
 var uv_halkasi: Panel
 var diyalog_paneli: PanelContainer
@@ -1245,7 +1250,7 @@ func buton_etkilesimi_bagla(buton: Button) -> void:
 
 func buton_hover_basla(buton: Button) -> void:
 	# Fare butonun ustune gelince hafif tiz hover sesi ve 0.10 sn olcek/parlama gecisi
-	if buton == null or not is_instance_valid(buton):
+	if buton == null or not is_instance_valid(buton) or buton.disabled:
 		return
 	ui_hover_sesi_cal()
 	buton.pivot_offset = buton.size * 0.5
@@ -1265,7 +1270,7 @@ func buton_hover_basla(buton: Button) -> void:
 
 func buton_hover_bitir(buton: Button) -> void:
 	# Fare butondan cikinca 0.10 sn icinde eski boyut ve rengine don
-	if buton == null or not is_instance_valid(buton):
+	if buton == null or not is_instance_valid(buton) or buton.disabled:
 		return
 	buton.pivot_offset = buton.size * 0.5
 	var kimlik: int = buton.get_instance_id()
@@ -1895,15 +1900,34 @@ func arayuz_kur() -> Dictionary:
 	hikaye_butonu.pressed.connect(hikaye_secildi)
 	menu_butonlari.add_child(hikaye_butonu)
 
-	# Normal buton gibi gorunur ama tiklaninca hicbir sey yapmaz
+	# Pasif ve soluk Sonsuz Mod butonu + altinda gelistirme asamasi notu
+	var sonsuz_kapsayici: VBoxContainer = VBoxContainer.new()
+	sonsuz_kapsayici.name = "SonsuzModKapsayici"
+	sonsuz_kapsayici.alignment = BoxContainer.ALIGNMENT_CENTER
+	sonsuz_kapsayici.add_theme_constant_override("separation", 4)
+	menu_butonlari.add_child(sonsuz_kapsayici)
+
 	var sonsuz_butonu: Button = Button.new()
 	sonsuz_butonu.name = "SonsuzModButonu"
 	sonsuz_butonu.text = METINLER["buton_sonsuz"]
 	sonsuz_butonu.custom_minimum_size = Vector2(230.0, 48.0)
 	sonsuz_butonu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sonsuz_butonu.focus_mode = Control.FOCUS_NONE
+	sonsuz_butonu.disabled = true
+	sonsuz_butonu.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	butonu_noir_yap(sonsuz_butonu, 19)
-	menu_butonlari.add_child(sonsuz_butonu)
+	sonsuz_butonu.add_theme_stylebox_override("disabled", buton_stili_olustur(Color(0.075, 0.095, 0.13, 0.50), Color(0.55, 0.46, 0.32, 0.32), 1))
+	sonsuz_butonu.add_theme_color_override("font_disabled_color", Color(0.68, 0.65, 0.59, 0.50))
+	sonsuz_kapsayici.add_child(sonsuz_butonu)
+
+	var sonsuz_not: Label = Label.new()
+	sonsuz_not.name = "SonsuzModNotu"
+	sonsuz_not.text = METINLER["buton_sonsuz_not"]
+	sonsuz_not.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sonsuz_not.add_theme_font_size_override("font_size", 12)
+	sonsuz_not.add_theme_color_override("font_color", Color(0.76, 0.72, 0.64, 0.68))
+	sonsuz_not.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sonsuz_kapsayici.add_child(sonsuz_not)
 
 	# Acilis ekrani siyah arka plani (Borc Ihbarnamesi bunun icinde gosterilir)
 	acilis_arka_plan = ColorRect.new()
@@ -2046,6 +2070,83 @@ func kamera_kur(arayuz: Dictionary) -> void:
 	# Oyuncuyu SandalyeNoktasi konumuna ve bakis acisina yerlestir
 	kamera_dugumu.baslangic_konumuna_yerlestir()
 
+	# Inceleme modunda UV acikken sag altta gorunecek 3D el fenerini hazirla
+	el_uv_feneri_kur()
+
+
+func dugum_golgelerini_kapat(dugum: Node) -> void:
+	# Dugum ve tum alt MeshInstance3D cocuklarinda golge atmayi kapat
+	if dugum == null:
+		return
+	if dugum is MeshInstance3D:
+		var mesh_dugumu: MeshInstance3D = dugum as MeshInstance3D
+		mesh_dugumu.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for cocuk in dugum.get_children():
+		dugum_golgelerini_kapat(cocuk)
+
+
+func el_uv_feneri_kur() -> void:
+	# Kameranin altina incelemede sag altta belirecek UV feneri modelini ekle
+	if kamera_dugumu == null:
+		return
+	el_uv_feneri = Node3D.new()
+	el_uv_feneri.name = "ElUvFeneri"
+	el_uv_feneri.position = el_fener_gizli_konum
+	el_uv_feneri.visible = false
+	kamera_dugumu.add_child(el_uv_feneri)
+
+	var fener_sahne: PackedScene = load("res://modeller/uv_flashlight.glb") as PackedScene
+	if fener_sahne != null:
+		var fener_gorsel: Node3D = fener_sahne.instantiate() as Node3D
+		if fener_gorsel != null:
+			# Genis lens ucu +Z yonunde oldugundan -Z bakis yonune cevrilir
+			fener_gorsel.scale = Vector3(0.65, 0.65, 0.65)
+			fener_gorsel.rotation = Vector3(0.0, PI, 0.0)
+			dugum_golgelerini_kapat(fener_gorsel)
+			el_uv_feneri.add_child(fener_gorsel)
+
+	# UV ucunun yandigini belli eden kucuk mor parlayan lens noktasi
+	var lens_noktasi: MeshInstance3D = MeshInstance3D.new()
+	lens_noktasi.name = "UvLensPariltisi"
+	var lens_kure: SphereMesh = SphereMesh.new()
+	lens_kure.radius = 0.012
+	lens_kure.height = 0.024
+	var lens_mat: StandardMaterial3D = StandardMaterial3D.new()
+	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_mat.albedo_color = Color(0.76, 0.42, 1.0, 1.0)
+	lens_kure.material = lens_mat
+	lens_noktasi.mesh = lens_kure
+	lens_noktasi.position = Vector3(0.0, 0.0, -0.088)
+	lens_noktasi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	el_uv_feneri.add_child(lens_noktasi)
+
+
+func el_uv_feneri_durum_guncelle(acik: bool) -> void:
+	# UV acilinca feneri sag alttan yumusakca cikar, kapaninca geri indir
+	if el_uv_feneri == null or not is_instance_valid(el_uv_feneri):
+		return
+	if el_fener_tween != null and el_fener_tween.is_valid():
+		el_fener_tween.kill()
+		el_fener_tween = null
+	if acik and kamera_dugumu != null and kamera_dugumu.inceleme_modu:
+		el_uv_feneri.visible = true
+		el_fener_tween = create_tween()
+		el_fener_tween.set_trans(Tween.TRANS_CUBIC)
+		el_fener_tween.set_ease(Tween.EASE_OUT)
+		el_fener_tween.tween_property(el_uv_feneri, "position", el_fener_acik_konum, 0.22)
+	else:
+		el_fener_tween = create_tween()
+		el_fener_tween.set_trans(Tween.TRANS_SINE)
+		el_fener_tween.set_ease(Tween.EASE_IN)
+		el_fener_tween.tween_property(el_uv_feneri, "position", el_fener_gizli_konum, 0.16)
+		el_fener_tween.tween_callback(el_uv_feneri_gizle)
+
+
+func el_uv_feneri_gizle() -> void:
+	# Kapanis animasyonu bittikten sonra el UV fenerini gizle
+	if not uv_acik and el_uv_feneri != null and is_instance_valid(el_uv_feneri):
+		el_uv_feneri.visible = false
+
 
 func ust_not_goster(metin: String, sure: float) -> void:
 	# Ust notu goster ve sure dolunca (yeni not gelmediyse) gizle
@@ -2136,6 +2237,7 @@ func uv_ayarla(acik: bool) -> void:
 		kamera_dugumu.call("inceleme_isik_orani_ayarla", dolgu_isik_uv_orani if acik else 1.0)
 	if not acik and uv_isigi != null:
 		uv_isigi.visible = false
+	el_uv_feneri_durum_guncelle(acik)
 	# Muhur alfasinin 0.0'a solmasi _process icindeki uv_muhru_guncelle ile yumusakca yapilir
 
 
@@ -2205,6 +2307,14 @@ func _physics_process(_delta: float) -> void:
 			if fare_konumu.distance_to(muhur_ekran) <= uv_piksel_yaricap:
 				uv_isigi.global_position = muze_muhru_quad.global_position + muhur_normali * 0.03
 				uv_isigi.visible = true
+
+	# Sag alttaki 3D UV fenerini yumusakca fare/isik noktasina yoneldir
+	if el_uv_feneri != null and el_uv_feneri.visible:
+		var hedef_nokta: Vector3 = uv_isigi.global_position if (uv_isigi != null and uv_isigi.visible) else (baslangic + yon * 0.42)
+		if el_uv_feneri.global_position.distance_to(hedef_nokta) > 0.05:
+			var mevcut_donus: Basis = el_uv_feneri.global_transform.basis.orthonormalized()
+			var hedef_donus: Basis = el_uv_feneri.global_transform.looking_at(hedef_nokta, Vector3.UP).basis.orthonormalized()
+			el_uv_feneri.global_transform.basis = mevcut_donus.slerp(hedef_donus, 0.25)
 
 
 func bros_gecikmeli_getir() -> void:
@@ -2432,6 +2542,9 @@ func gazeteyi_goster() -> void:
 	if gazete_buton_tween != null and gazete_buton_tween.is_valid():
 		gazete_buton_tween.kill()
 		gazete_buton_tween = null
+	if el_fener_tween != null and el_fener_tween.is_valid():
+		el_fener_tween.kill()
+		el_fener_tween = null
 	if gazete_yeniden_butonu != null and is_instance_valid(gazete_yeniden_butonu):
 		gazete_yeniden_butonu.modulate.a = 0.0
 		gazete_yeniden_butonu.scale = Vector2.ONE
@@ -2540,6 +2653,9 @@ func oyunu_yeniden_baslat() -> void:
 	if gazete_buton_tween != null and gazete_buton_tween.is_valid():
 		gazete_buton_tween.kill()
 		gazete_buton_tween = null
+	if el_fener_tween != null and el_fener_tween.is_valid():
+		el_fener_tween.kill()
+		el_fener_tween = null
 	if gazete_yeniden_butonu != null and is_instance_valid(gazete_yeniden_butonu):
 		gazete_yeniden_butonu.modulate.a = 0.0
 		gazete_yeniden_butonu.disabled = true
