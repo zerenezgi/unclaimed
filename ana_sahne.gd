@@ -4,11 +4,11 @@ extends Node3D
 const NisanGosterge = preload("res://nisan_gosterge.gd")
 
 # Ses seviyeleri (dB cinsinden) ve gecis sureleri (saniye)
-const yagmur_ses: float = -6.0
-const muzik_ses: float = -19.0
+const yagmur_ses: float = 1.0
+const muzik_ses: float = -10.0
 const ortam_fade_in_suresi: float = 2.5
 const radyo_gecis_suresi: float = 2.0
-const ziyaretci_ses_db: float = 0.0
+const ziyaretci_ses_db: float = -5.0
 const telefon_ses_db: float = -2.0
 const tren_ses_db: float = -3.0
 const salter_ses_db: float = 2.0
@@ -19,11 +19,8 @@ const ui_tik_sonrasi_hover_engel: float = 0.25
 const ui_hover_bekleme: float = 0.08
 const buton_hover_sure: float = 0.10
 const buton_hover_olcek: Vector2 = Vector2(1.04, 1.04)
-const tren_titresim_siddeti: float = 0.0018
-const tren_lamba_dalga_siddeti: float = 0.14
-const tren_vagon_isik_enerji: float = 2.4
-const tren_vagon_x_baslangic: float = -1.15
-const tren_vagon_x_bitis: float = 1.15
+const tren_titresim_siddeti: float = 0.0034
+const tren_lamba_dalga_siddeti: float = 0.24
 const gazete_buton_gecikme: float = 5.0
 const logo_nefes_suresi: float = 2.8
 const logo_nefes_olcek: Vector2 = Vector2(1.028, 1.028)
@@ -92,6 +89,8 @@ const METINLER: Dictionary = {
 	"ihbarname_atla": "Atla",
 	"ozet_alt_baslik": "GECE VARDİYASI HESAP PUSULASI",
 	"gazete_alt_bilgi": "SABAH BASKISI  •  TREN GARI BÖLGE HABERLERİ",
+	"gazete_not_baslik": "— GELİŞTİRİCİ NOTU —",
+	"gazete_gelistirici_notu": "Bu demo, 20–21 Aralık tarihleri arasında GameUP Türkiye Girişimcilik Bootcamp Programı için yapıldı. Godot'ta ilk oyun denemem; devamı gelir mi emin değilim ama yine de kalmasını istedim. Benimle zerenxezgi@gmail.com üzerinden iletişime geçebilirsiniz :)",
 	"nisan_telefon": "Telefon",
 	"nisan_cekmece": "Çekmece",
 	"nisan_uv_feneri": "UV Feneri Al",
@@ -167,7 +166,6 @@ const ziyaretci_donus_suresi: float = 0.25
 @onready var kamera_dugumu: Camera3D = $Oyuncu/OyuncuKamerasi
 @onready var lamba_modeli: Node3D = $Lamba/LambaModeli
 @onready var masa_lambasi_isigi: SpotLight3D = $Lamba/MasaLambasiIsigi
-@onready var tren_vagon_isigi: SpotLight3D = $Oda/TrenVagonIsigi
 @onready var etkilesim_kubu: StaticBody3D = $EtkilesimKubu
 @onready var telefon_dugumu: StaticBody3D = $Telefon
 @onready var ust_lamba_dugumu: Node3D = $Dekor/UstLamba
@@ -333,10 +331,6 @@ func sahne_nesnelerini_hazirla() -> void:
 		muze_muhru_quad.material_override = kopya_muhur
 		muze_muhru_malzeme = kopya_muhur
 		muze_muhru_quad.visible = false
-
-	# Tren vagon isigi baslangicta sonuk olsun
-	if tren_vagon_isigi != null:
-		tren_vagon_isigi.light_energy = 0.0
 
 	# UV feneri cekmece kapaliyken tiklanamaz olsun
 	uv_feneri_carpismasi.disabled = true
@@ -545,9 +539,6 @@ func treni_sifirla() -> void:
 	if tren_sesi != null:
 		tren_sesi.stop()
 		tren_sesi.volume_db = tren_ses_db
-	if tren_vagon_isigi != null:
-		tren_vagon_isigi.light_energy = 0.0
-		tren_vagon_isigi.position.x = tren_vagon_x_baslangic
 	if kamera_dugumu != null:
 		kamera_dugumu.h_offset = 0.0
 		kamera_dugumu.v_offset = 0.0
@@ -568,7 +559,7 @@ func treni_guncelle(delta: float) -> void:
 			tren_gecisini_baslat()
 		return
 
-	# Gecis suresince (4.6s) cok hafif kamera, lamba ve vagon cami isik titresimi
+	# Gecis suresince (4.6s) hissedilir kamera ve masa lambasi titresimi
 	tren_gecis_zamani += delta
 	var oran: float = clampf(tren_gecis_zamani / tren_gecis_suresi, 0.0, 1.0)
 	var siddet: float = sin(oran * PI)
@@ -585,19 +576,11 @@ func treni_guncelle(delta: float) -> void:
 	if masa_lambasi_isigi != null:
 		var dalga: float = sin(tren_gecis_zamani * 33.0) * tren_lamba_dalga_siddeti * siddet
 		masa_lambasi_isigi.light_energy = masa_lambasi_normal_enerji + dalga
-	if tren_vagon_isigi != null:
-		# Vagon camlari gibi pencereden soldan saga 4 kesik parilti ile kay
-		tren_vagon_isigi.position.x = lerpf(tren_vagon_x_baslangic, tren_vagon_x_bitis, oran)
-		var pencere_darbe: float = pow(maxf(0.0, sin(oran * PI * 4.0)), 1.6)
-		tren_vagon_isigi.light_energy = tren_vagon_isik_enerji * pencere_darbe * siddet
 
 	# Gecis bitince sifirla, tren sesini yumusakca kisip durdur ve yeni rastgele aralik sec
 	if tren_gecis_zamani >= tren_gecis_suresi:
 		tren_geciyor = false
 		tren_gecis_zamani = 0.0
-		if tren_vagon_isigi != null:
-			tren_vagon_isigi.light_energy = 0.0
-			tren_vagon_isigi.position.x = tren_vagon_x_baslangic
 		if kamera_dugumu != null:
 			kamera_dugumu.h_offset = 0.0
 			kamera_dugumu.v_offset = 0.0
@@ -1756,10 +1739,10 @@ func arayuz_kur() -> Dictionary:
 	gazete_paneli.anchor_right = 0.5
 	gazete_paneli.anchor_bottom = 0.5
 	gazete_paneli.offset_left = -335.0
-	gazete_paneli.offset_top = -220.0
+	gazete_paneli.offset_top = -265.0
 	gazete_paneli.offset_right = 335.0
-	gazete_paneli.offset_bottom = 220.0
-	gazete_paneli.pivot_offset = Vector2(335.0, 220.0)
+	gazete_paneli.offset_bottom = 265.0
+	gazete_paneli.pivot_offset = Vector2(335.0, 265.0)
 	gazete_paneli.visible = false
 	gazete_paneli.mouse_filter = Control.MOUSE_FILTER_STOP
 	gazete_paneli.add_theme_stylebox_override("panel", belge_stili_olustur(renk_gazete_kagit, 34.0, 26.0))
@@ -1837,6 +1820,52 @@ func arayuz_kur() -> Dictionary:
 	sag_sutun.add_theme_color_override("font_color", Color(0.25, 0.23, 0.20, 1.0))
 	sag_sutun.add_theme_font_size_override("font_size", 13)
 	sutun_kutu.add_child(sag_sutun)
+
+	# Gazete altinda gelistirici notu kutusu
+	var not_paneli: PanelContainer = PanelContainer.new()
+	not_paneli.name = "GazeteGelistiriciNotuPaneli"
+	var not_stili: StyleBoxFlat = StyleBoxFlat.new()
+	not_stili.bg_color = Color(0.86, 0.81, 0.70, 0.90)
+	not_stili.corner_radius_top_left = 2
+	not_stili.corner_radius_top_right = 2
+	not_stili.corner_radius_bottom_left = 2
+	not_stili.corner_radius_bottom_right = 2
+	not_stili.border_width_left = 1
+	not_stili.border_width_top = 1
+	not_stili.border_width_right = 1
+	not_stili.border_width_bottom = 1
+	not_stili.border_color = Color(0.28, 0.24, 0.19, 0.55)
+	not_stili.content_margin_left = 14.0
+	not_stili.content_margin_right = 14.0
+	not_stili.content_margin_top = 10.0
+	not_stili.content_margin_bottom = 10.0
+	not_paneli.add_theme_stylebox_override("panel", not_stili)
+	gazete_kutu.add_child(not_paneli)
+
+	var not_kutu: VBoxContainer = VBoxContainer.new()
+	not_kutu.add_theme_constant_override("separation", 4)
+	not_paneli.add_child(not_kutu)
+
+	var not_baslik: Label = Label.new()
+	not_baslik.name = "GazeteNotBaslik"
+	not_baslik.text = METINLER["gazete_not_baslik"]
+	not_baslik.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	not_baslik.add_theme_color_override("font_color", Color(0.32, 0.26, 0.19, 1.0))
+	not_baslik.add_theme_font_size_override("font_size", 11)
+	if font_alt_baslik != null:
+		not_baslik.add_theme_font_override("font", font_alt_baslik)
+	not_kutu.add_child(not_baslik)
+
+	var not_metni: Label = Label.new()
+	not_metni.name = "GazeteGelistiriciNotu"
+	not_metni.text = METINLER["gazete_gelistirici_notu"]
+	not_metni.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	not_metni.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	not_metni.add_theme_color_override("font_color", Color(0.22, 0.20, 0.17, 1.0))
+	not_metni.add_theme_font_size_override("font_size", 12)
+	if font_metin != null:
+		not_metni.add_theme_font_override("font", font_metin)
+	not_kutu.add_child(not_metni)
 
 	var yeniden_butonu: Button = Button.new()
 	yeniden_butonu.name = "YenidenBaslaButonu"
@@ -2105,18 +2134,20 @@ func el_uv_feneri_kur() -> void:
 			dugum_golgelerini_kapat(fener_gorsel)
 			el_uv_feneri.add_child(fener_gorsel)
 
-	# UV ucunun yandigini belli eden kucuk mor parlayan lens noktasi
+	# UV ucunun icinde gomulu duran duz mor lens cami (disari top gibi tasmaz)
 	var lens_noktasi: MeshInstance3D = MeshInstance3D.new()
 	lens_noktasi.name = "UvLensPariltisi"
-	var lens_kure: SphereMesh = SphereMesh.new()
-	lens_kure.radius = 0.012
-	lens_kure.height = 0.024
+	var lens_disk: CylinderMesh = CylinderMesh.new()
+	lens_disk.top_radius = 0.011
+	lens_disk.bottom_radius = 0.011
+	lens_disk.height = 0.002
 	var lens_mat: StandardMaterial3D = StandardMaterial3D.new()
 	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lens_mat.albedo_color = Color(0.76, 0.42, 1.0, 1.0)
-	lens_kure.material = lens_mat
-	lens_noktasi.mesh = lens_kure
-	lens_noktasi.position = Vector3(0.0, 0.0, -0.088)
+	lens_mat.albedo_color = Color(0.58, 0.24, 1.0, 1.0)
+	lens_disk.material = lens_mat
+	lens_noktasi.mesh = lens_disk
+	lens_noktasi.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	lens_noktasi.position = Vector3(0.0, 0.0, -0.071)
 	lens_noktasi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	el_uv_feneri.add_child(lens_noktasi)
 
@@ -2526,7 +2557,7 @@ func gazeteyi_goster() -> void:
 		gazete_altyazi.text = METINLER["gazete_karaborsa_altyazi"]
 	gazete_paneli.visible = true
 	gazete_paneli.offset_top = 420.0
-	gazete_paneli.offset_bottom = 860.0
+	gazete_paneli.offset_bottom = 950.0
 	gazete_paneli.rotation = deg_to_rad(-6.0)
 	if gazete_tween != null and gazete_tween.is_valid():
 		gazete_tween.kill()
@@ -2534,8 +2565,8 @@ func gazeteyi_goster() -> void:
 	gazete_tween.set_parallel(true)
 	gazete_tween.set_trans(Tween.TRANS_CUBIC)
 	gazete_tween.set_ease(Tween.EASE_OUT)
-	gazete_tween.tween_property(gazete_paneli, "offset_top", -220.0, 0.6)
-	gazete_tween.tween_property(gazete_paneli, "offset_bottom", 220.0, 0.6)
+	gazete_tween.tween_property(gazete_paneli, "offset_top", -265.0, 0.6)
+	gazete_tween.tween_property(gazete_paneli, "offset_bottom", 265.0, 0.6)
 	gazete_tween.tween_property(gazete_paneli, "rotation", 0.0, 0.6)
 
 	# Yeniden Basla butonunu 5 saniye gizli/pasif tut, sonra 0.6 sn fade-in ile ac
